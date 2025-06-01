@@ -1,5 +1,6 @@
 ## <center>INF3135 - Construction et maintenance de logiciels</center>
-### <center>TP2 - ÉTÉ 2025 : Observations brouillées </center>
+### <center>Tp2 - été 2025 : Observations brouillées </center>
+### <center>Enseignant : _Serge Dogny_ </center>
 
 ## Description du problème
 
@@ -17,37 +18,37 @@ Développer un logiciel en langage C dont l'exécutable est nommé `scrambled_ob
 - Les insérer dans un fichier JSON (`db.json`).
 - Générer des statistiques avec l'option `-S`.
 
-## Structures de données
+## Types de base
 
 #### Le type Packet
 ```c
 typedef struct {
-    int     ID;      // Champ d'identification
-    int     seq;     // Numéro de séquence
-    char    term;    // Indicateur de terminaison
-    size_t  size;    // Taille de la charge utile en octets
-    size_t  offset;  // // Position de début dans le message final
-    char   *data;    // Tableau d'octets contenant la charge utile
+   int     ID;      // Identifiant du message parent
+   int     seq;     // Numéro de séquence dans le message
+   char    term;    // Indicateur de terminaison (1=dernier paquet)
+   size_t  size;    // Taille des données du paquet
+   size_t  offset;  // Position de début dans le message final
+   char   *data;    // Données du paquet (allouées dynamiquement)
 } Packet;
-```
-#### Le type PacketNode
-```c
-typedef struct PacketNode {
-    Packet packet;
-    struct PacketNode *next;
-} PacketNode;
 ```
 
 #### Le type Message
 ```c
 typedef struct {
-    int         ID;     // Champ d'identification
-    size_t      size;   // Taille de la charge utile en octets
-    char       *data;   // Tableau d'octets contenant la charge utile
-    PacketNode *first;  // Liste chaînée des paquets
+   int          ID;       // Identifiant unique du message
+   size_t       size;     // Taille totale des données reconstituées
+   char        *data;     // Données complètes reconstituées (allouées dynamiquement)
+   Packet      *packets;  // Pointeur vers les paquets
 } Message;
 ```
-**Note :** Toutes les allocations de mémoire sont faites dynamiquement.
+
+**Note :** 
+
+- La liste des messages doit être implémentée sous forme de liste chaînée.
+- Les paquets d'un même message doit être stockés dans une liste chainée.
+- Vous pouvez ajouter l'autres types jugés nécéssaires sans modifier ces 2 types de base.
+- La seule modification possible sur les types de base est sur le champ `Packet *packets` du `Message` selon votre modélisation de la liste des paquets
+- Toutes les allocations de mémoire sont faites dynamiquement.
 
 ## Spécifications des paquets et messages 
 
@@ -65,13 +66,40 @@ typedef struct {
 
 ## Exemple de message et répartition en paquets
 
+```c
+Message original: "abcdefghijklmnopqrstuvwxyz" (26 caractères)
+                       ↓ Fragmentation avec chevauchements
+┌─────────────────┬─────────────────┬─────────────────┐
+│    Packet0      │    Packet1      │    Packet2      │
+│ ID=5, seq=0     │ ID=5, seq=1     │ ID=5, seq=2     │
+│ term=0, size=10 │ term=0, size=11 │ term=1, size=8  │
+│ offset=0        │ offset=7        │ offset=18       │
+│ "abcdefghij"    │ "hijklmnopqr"   │ "stuvwxyz"      │
+└─────────────────┴─────────────────┴─────────────────┘
+                       ↓ Reconstruction (élimination chevauchements)
+              Message reconstruit: "abcdefghijklmnopqrstuvwxyz"
+
+Position dans le message final:
+ 0123456789012345678901234567890
+ abcdefghijklmnopqrstuvwxyz
+ │      │          │
+ │      └─ Packet1 commence ici (offset=7)
+ │                 └─ Packet2 commence ici (offset=18)
+ └─ Packet0 commence ici (offset=0)
+
+Chevauchement détecté:
+- Packet0[7-9] = "hij" (positions 7-9 dans le message final)
+- Packet1[0-2] = "hij" (positions 7-9 dans le message final)
+- Résolution: données identiques, pas de conflit
+```
+
 ### Message
 | Champ | Valeur |
 |-------|--------|
 | ID | 5 |
 | size | 26 |
 | data | `abcdefghijklmnopqrstuvwxyz` |
-| packets | [Packet0, Packet1, Packet2] |
+| packets | [Packet0]-->[Packet1]-->[Packet2] |
 |         
 ### Répartition en paquets
 
@@ -83,7 +111,7 @@ typedef struct {
 | **size** | 10 | 11 | 8 |
 | **offset** | 0 | 7 | 18 |
 | **data** | `abcdefghij` | `hijklmnopqr` | `stuvwxyz` |
-|
+
 
 **Note :** Dans cet exemple, le contenu du paquet 0 et du paquet 1 se chevauchent de 3 octets (les caractères `hij`).
 
@@ -237,7 +265,7 @@ Messages totaux: 5
 ```
 
 ## Exigeances techniques et normes de codage
-- Langage : C (Standard C99)
+- Langage : C (Standard à partir de C99)
 - Indentation : 3 espaces (pas de tabulations)
 - Variables et fonctions en `snake_case`
 - Fonctions : Maximun 10 lignes par fonction, commentées et bien nommées
@@ -247,7 +275,8 @@ Messages totaux: 5
 - Utilisation de branches avec `merge request`
 - Couverture de test ≥ 80%
 - CI via `.gitlab-ci.yml`
-- La structure de données utilisée pour assembler les messages à partir des paquets et accumuler les messages doit être une liste simplement chaînée allouée dynamiquement.
+- La structure de données utilisée pour assembler les paquets et les messages à partir des paquets doit être une liste simplement chaînée (allouée dynamiquement).
+- Les champs `data` des paquets et des messages doivent être alloués dynamiquement
 - Fournir un Makefile qui exprime les dépendances de façon complète
 - Compilation : Sans erreur et sans avertissement 
 - Fournir un fichier `.gitignore` en fonction de votre environnement de développemen
@@ -311,33 +340,23 @@ make coverage         # Couverture de code (objectif: 80%)
 - Accès Maintainer : `Axel` et `@dogny_g` (`Penalité : -50%`)
 - Votre dépôt doit être un `fork` de [ce projet](https://gitlab.info.uqam.ca/inf3135-sdo/e25-inf3135-tp2)
 
-### Structure du dépôt
+### Structure minimale du dépôt
 
-Voici une suggestion de structure pour votre projet.
+Voici une suggestion de structure minimale pour votre projet.
 ```sh
-.
+e25-tp2-inf3135/
+├── src/
+├── include/
+├── tests/
+│   ├── unit/
+│   └── bats/
+├── data/
+│   ├── resources/
+│   └── db/
+├── stats.txt
 ├── Makefile
 ├── README.md
-├── db.json
-├── donnees.txt
-├── stats.txt
-├── include/
-│   ├── list.h
-│   ├── message.h
-│   ├── stats.h
-│   └── io.h
-├── src/
-│   ├── main.c
-│   ├── list.c
-│   ├── message.c
-│   ├── stats.c
-│   └── io.c
-├── tests/
-│   ├── test_message.c
-│   ├── test_list.c
-│   ├── test_stats.c
-│   └── bats/
-│       └── basic.bats
+├── .gitignore
 └── .gitlab-ci.yml
 ```
 
