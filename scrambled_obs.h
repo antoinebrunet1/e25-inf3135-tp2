@@ -7,6 +7,8 @@
 #ifndef SCRAMBLED_OBS_H
 #define SCRAMBLED_OBS_H
 
+#include <stddef.h>
+
 /*
 ######################################
 ||                                  ||
