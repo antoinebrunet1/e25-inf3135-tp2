@@ -1,11 +1,43 @@
 /**
- * Ce programme a pour but de rendre les rapports d'une station d'observation météorologique qui a été touchée par un
+* Ce programme a pour but de rendre les rapports d'une station d'observation météorologique qui a été touchée par un
  * éclaire à nouveau utilisables.
  *
  * @author Antoine Brunet
  */
 #ifndef SCRAMBLED_OBS_H
 #define SCRAMBLED_OBS_H
+
+/*
+######################################
+||                                  ||
+|| Début des déclarations des types ||
+||                                  ||
+######################################
+*/
+
+typedef struct {
+   int     ID;      // Identifiant du message parent
+   int     seq;     // Numéro de séquence dans le message
+   char    term;    // Indicateur de terminaison (1=dernier paquet)
+   size_t  size;    // Taille des données du paquet
+   size_t  offset;  // Position de début dans le message final
+   char   *data;    // Données du paquet (allouées dynamiquement)
+} Packet;
+
+typedef struct {
+   int          ID;       // Identifiant unique du message
+   size_t       size;     // Taille totale des données reconstituées
+   char        *data;     // Données complètes reconstituées (allouées dynamiquement)
+   Packet      *packets;  // Pointeur vers les paquets
+} Message;
+
+/*
+####################################
+||                                ||
+|| Fin des déclarations des types ||
+||                                ||
+####################################
+*/
 
 /*
 ########################################################
