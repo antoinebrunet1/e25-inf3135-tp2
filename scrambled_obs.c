@@ -6,6 +6,7 @@
 #include <stdlib.h>
 #include <string.h>
 #include <errno.h>
+#include <jansson.h>
 
 /*
 ################################################
@@ -40,6 +41,103 @@ typedef enum {
 ||                                                                   ||
 #######################################################################
 */
+
+/**
+ * Ajoute un JSON objet représentant un packet donné au JSON array messages dans le cas où le message est déjà dans le JSON array.
+ * 
+ * @param messages Le JSON array
+ * @param indice_message_json_arr L'indice du message dans le JSON array
+ * @param packet_json_obj L'objet JSON
+*/
+void ajouter_packet_a_root_json_obj_message_present(json_t *messages, int indice_message_json_arr, json_t *packet_json_obj) {
+   json_t *message = json_array_get(messages, indice_message_json_arr);
+   json_t *packets = json_object_get(message, "packets");
+   json_array_append(packets, packet_json_obj);
+}
+
+/**
+ * Ajoute un JSON objet représentant un packet donné au JSON array messages dans le cas où le message n'est pas dans le JSON array.
+ * 
+ * @param messages Le JSON array
+ * @param packet Le packet
+ * @param packet_json_obj L'objet JSON
+*/
+void ajouter_packet_a_root_json_obj_message_absent(json_t *messages, Packet *packet, json_t *packet_json_obj) {
+   json_t *message = json_object();
+   json_object_set_new(message, "ID", json_integer(packet->ID));
+   json_array_append(messages, message);
+   json_t *packets = json_array();
+   json_array_append(packets, packet_json_obj);
+   json_object_set_new(message, "packets", packets);
+}
+
+/**
+ * Retourne l'indice (0-based) du message dans le JSON array messages qui correspond à un packet donné ou -1 si le message est absent.
+ * 
+ * @param messages Le JSON array
+ * @param packet Le packet
+ * @return L'indice (0-based) du message dans le JSON array messages qui correspond à un packet donné ou -1 si le message est absent
+*/
+int obtenir_indice_message_json_arr(json_t *messages, Packet *packet) {
+   for (int i = 0; i < json_array_size(messages); i++) {
+      if (json_equal(json_object_get(json_array_get(messages, i), "ID"), json_integer(packet->ID))) {
+         return i;
+      }
+   }
+
+   return -1;
+}
+
+/**
+ * Remplit un JSON objet qui représente un packet donné.
+ * 
+ * @param packet_json_obj L'objet JSON
+ * @param packet Le packet
+*/
+void remplir_packet_json_obj(json_t *packet_json_obj, Packet *packet) {
+   json_object_set_new(packet_json_obj, "ID", json_integer(packet->ID));
+   json_object_set_new(packet_json_obj, "seq", json_integer(packet->seq));
+   json_object_set_new(packet_json_obj, "term", json_integer(packet->term));
+   json_object_set_new(packet_json_obj, "size", json_integer(packet->size));
+   json_object_set_new(packet_json_obj, "offset", json_integer(packet->offset));
+   json_object_set_new(packet_json_obj, "data", json_string(packet->data));
+}
+
+/**
+ * Ajoute un packet donné à l'objet JSON root dans le bon message.
+ * 
+ * @param root L'objet JSON root
+ * @param messages Le JSON array des messages
+ * @param packet Le packet
+*/
+void ajouter_packet_a_root_json_obj(json_t *root, json_t *messages, Packet *packet) {
+   int indice_message_json_arr = obtenir_indice_message_json_arr(messages, packet);
+   json_t *packet_json_obj = json_object();
+   remplir_packet_json_obj(packet_json_obj, packet);
+
+   if (indice_message_json_arr == -1) {
+      ajouter_packet_a_root_json_obj_message_absent(messages, packet, packet_json_obj);
+   } else {
+      ajouter_packet_a_root_json_obj_message_present(messages, indice_message_json_arr, packet_json_obj);
+   }
+}
+
+/**
+ * Remplit l'objet JSON root qui représente les données récupérées.
+ * 
+ * @param root L'objet JSON root
+ * @param pile La pile
+*/
+void remplir_root_json_obj(json_t *root, pile_packets *pile) {
+   json_t *messages = json_array();
+   json_object_set_new(root, "messages", messages);
+
+   Packet packet;
+   while (!pile_de_packets_est_vide(pile)) {
+      packet = pop_chainon_de_pile_de_packets(pile);
+      ajouter_packet_a_root_json_obj(root, messages, &packet);
+   }
+}
 
 /**
  * Crée un pointeur avec malloc avec la taille spécifiée et gère l'erreur avec un message sur la sortie d'erreur
@@ -198,6 +296,10 @@ int main(const int argc, const char *argv[]) {
    valider_arguments_main(argc);
    pile_packets *pile = malloc_avec_gestion_erreurs(sizeof(pile_packets));
    remplir_packets_lus(argc, argv, pile);
+   json_t *root = json_object();
+   remplir_root_json_obj(root, pile);
+   char *s = json_dumps(root, 2);
+   json_decref(root);
    supprimer_pile_de_packets(pile);
    free(pile);
 

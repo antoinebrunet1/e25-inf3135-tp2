@@ -2,6 +2,7 @@
 
 #include <stdio.h>
 #include <stdlib.h>
+#include <string.h>
 
 /*
 #######################################################################
@@ -56,19 +57,19 @@ bool pile_de_packets_est_vide(const pile_packets *pile) {
    return pile->taille == 0;
 }
 
-Packet *pop_chainon_de_pile_de_packets(pile_packets *pile) {
+Packet pop_chainon_de_pile_de_packets(pile_packets *pile) {
    valider_pour_pop(pile);
-   Packet *packet = pile->premier->packet;
+   Packet packet = *(pile->premier->packet);
    struct chainon_pile_packets *chainon = pile->premier;
-   free(chainon->packet->data);
    pile->premier = chainon->suivant;
    free(chainon);
+   --pile->taille;
 
    return packet;
 }
 
 void supprimer_pile_de_packets(pile_packets *pile) {
-   while (pile_de_packets_est_vide(pile)) {
+   while (!pile_de_packets_est_vide(pile)) {
       pop_chainon_de_pile_de_packets(pile);
    }
 }

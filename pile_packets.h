@@ -66,7 +66,7 @@ bool pile_de_packets_est_vide(const pile_packets *pile);
  * @param pile La pile
  * @return Le packet du chainon du dessus de la pile
  */
-Packet *pop_chainon_de_pile_de_packets(pile_packets *pile);
+Packet pop_chainon_de_pile_de_packets(pile_packets *pile);
 
 /**
  * Supprime la pile donnée.
