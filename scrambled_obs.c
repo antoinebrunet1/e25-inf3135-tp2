@@ -43,6 +43,96 @@ typedef enum {
 */
 
 /**
+ * Effectue un swap de deux objets JSON de packets du tri QuickSort sur les packets selon le offset.
+ * 
+ * @param packets Le JSON array des packets
+ * @param indice_1 L'indice du premier objet JSON de packet
+ * @param indice_2 L'indice du deuxième objet JSON de packet
+*/
+void swap_packets(json_t *packets, size_t indice_1, size_t indice_2) {
+   json_t *packet_1 = json_array_get(packets, indice_1);
+   json_t *packet_2 = json_array_get(packets, indice_2);
+   json_array_remove(packets, indice_1);
+   json_array_remove(packets, indice_1);
+   json_array_insert(packets, indice_1, packet_2);
+   json_array_insert(packets, indice_2, packet_1);
+}
+
+/**
+ * Retourne l'objet JSON du packet dans le JSON array des packets à un indice donné.
+ * 
+ * @param packets Le JSON array des packets
+ * @param indice L'indice
+ * @return L'objet JSON du packet
+*/
+json_t *obtenir_packet(json_t *packets, size_t indice) {
+   return json_array_get(packets, indice);
+}
+
+/**
+ * Retourne le offset d'un objet JSON d'un packet à un indice donné.
+ * 
+ * @param packets Le JSON array des packets
+ * @param indice L'indice
+ * @return Le offset
+*/
+int obtenir_offset(json_t *packets, size_t indice) {
+   json_t *packet = json_array_get(packets, indice);
+   
+   return (int) json_integer_value(json_object_get(packet, "offset"));
+}
+
+/**
+ * Effectue une partition du tri QuickSort sur les packets selon le offset
+ * 
+ * @param packets Le JSON array des packets
+ * @param low L'indice de gauche de QuickSort
+ * @param high L'indice de droite de QuickSort
+ * @return L'indice de partition
+*/  
+size_t partionner_pour_packets(json_t *packets, size_t low, size_t high) {
+   size_t i = low, j = high;
+   while (i < j) {
+      while (obtenir_offset(packets, i) <= obtenir_offset(packets, low) && i <= high - 1) i++;
+      while (obtenir_offset(packets, j) > obtenir_offset(packets, low) && j >= low + 1) j--;
+      if (i < j) swap_packets(packets, i, j);
+   }
+   swap_packets(packets, low, j);
+   return j;
+}
+
+/**
+ * Effectue un tri QuickSort sur les packets selon le offset
+ * 
+ * @param packets Le JSON array des packets
+ * @param low L'indice de gauche de QuickSort
+ * @param high L'indice de droite de QuickSort
+*/
+void quick_sort_packets(json_t *packets, size_t low, size_t high) {
+   if (low < high) {
+      int indicePartionne = partionner_pour_packets(packets, low, high);
+      quick_sort_packets(packets, low, indicePartionne - 1);
+      quick_sort_packets(packets, indicePartionne + 1, high);
+   }
+}
+
+/**
+ * Met les packets dans le bon ordre dans l'objet JSON root
+ * 
+ * @param messages Le JSON array des messages
+*/
+void mettre_packets_dans_bon_ordre(json_t *messages) {
+   json_t *message;
+   json_t *packets;
+   
+   for (int i = 0; i < json_array_size(messages); i++) {
+      message = json_array_get(messages, i);
+      packets = json_object_get(message, "packets");
+      quick_sort_packets(packets, 0, json_array_size(packets) - 1);
+   }
+}
+
+/**
  * Ajoute un JSON objet représentant un packet donné au JSON array messages dans le cas où le message est déjà dans le JSON array.
  * 
  * @param messages Le JSON array
@@ -137,6 +227,8 @@ void remplir_root_json_obj(json_t *root, pile_packets *pile) {
       packet = pop_chainon_de_pile_de_packets(pile);
       ajouter_packet_a_root_json_obj(root, messages, &packet);
    }
+   
+   mettre_packets_dans_bon_ordre(messages);
 }
 
 /**
@@ -299,6 +391,7 @@ int main(const int argc, const char *argv[]) {
    json_t *root = json_object();
    remplir_root_json_obj(root, pile);
    char *s = json_dumps(root, 2);
+   puts(s);
    json_decref(root);
    supprimer_pile_de_packets(pile);
    free(pile);
