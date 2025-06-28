@@ -43,6 +43,90 @@ typedef enum {
 */
 
 /**
+ * Crée un pointeur avec malloc avec la taille spécifiée et gère l'erreur avec un message sur la sortie d'erreur
+ * standard et un code de sortie s'il n'y a plus d'espace mémoire.
+ *
+ * @param size Le nombre d'octets à réserver
+ * @return Le pointeur créé
+ */
+void *malloc_avec_gestion_erreurs(size_t size) {
+   void *resultat = malloc(size);
+
+   if (resultat == NULL) {
+      fprintf(stderr, "Erreur : Échec d'allocation mémoire\n");
+      exit(ERROR_MEMORY_ALLOCATION);
+   }
+
+   return resultat;
+}
+
+/**
+ * Retourne la nouvelle data pour un packet après la gestion de chevauchement pour ce paquet.
+ * 
+ * @param packet L'objet JSON de packet
+ * @param vraie_taille_packet La vraie taille du packet obtenue après la gestion de chevauchement pour ce paquet
+ * @return La nouvelle data pour le packet après la gestion de chevauchement pour ce paquet
+*/
+char *obtenir_nouvelle_data_packet(json_t *packet, int vraie_taille_packet) {
+   const char *data_packet = json_string_value(json_object_get(packet, "data"));
+   char *nouvelle_data_packet = malloc_avec_gestion_erreurs(256);
+   strcpy(nouvelle_data_packet, data_packet);
+   nouvelle_data_packet[vraie_taille_packet] = '\0';
+   
+   return nouvelle_data_packet;
+}
+
+/**
+ * Retourne la vraie taille d'un packet (le minumum entre la taille récupérée et la différence d'offset avec l'offset
+ * suivant).
+ * 
+ * @param packet L'objet JSON de packet
+ * @param packet_suivant L'objet JSON du packet suivant
+ * @return La vraie taille du packet (le minumum entre la taille récupérée et la différence d'offset avec l'offset
+ * suivant)
+*/
+int obtenir_vraie_taille_packet(json_t *packet, json_t *packet_suivant) {
+   int champ_size_packet = (int) json_integer_value(json_object_get(packet, "size"));
+   int offset_packet = (int) json_integer_value(json_object_get(packet, "offset"));
+   int offset_packet_suivant = (int) json_integer_value(json_object_get(packet_suivant, "offset"));
+   int diff_offset = offset_packet_suivant - offset_packet;
+   
+   return (champ_size_packet < diff_offset) ? champ_size_packet : diff_offset;
+}
+
+/**
+ * Gère les chevauchements entre les packets pour un message.
+ * 
+ * @param packets Le JSON array des packets
+*/
+void gerer_chevauchements_pour_un_message(json_t *packets) {
+   json_t *packet, *packet_suivant;
+   for (int i = 0; i < json_array_size(packets) - 1; i++) {
+      packet = json_array_get(packets, i);
+      packet_suivant = json_array_get(packets, i + 1);
+      int vraie_taille_packet = obtenir_vraie_taille_packet(packet, packet_suivant);
+      json_object_set(packet, "data", json_string(obtenir_nouvelle_data_packet(packet, vraie_taille_packet)));
+      json_object_set(packet, "size", json_integer(vraie_taille_packet));
+   }
+}
+
+/**
+ * Gère les chevauchements entre les packets pour tous les messages.
+ * 
+ * @param messages Le JSON array des messages
+*/
+void gerer_chevauchements_pour_tous_les_messages(json_t *messages) {
+   json_t *message;
+   json_t* packets;
+   
+   for (int i = 0; i < json_array_size(messages); i++) {
+      message = json_array_get(messages, i);
+      packets = json_object_get(message, "packets");
+      gerer_chevauchements_pour_un_message(packets);
+   }
+}
+
+/**
  * Retourne true seulement si deux packets données sont des doublons.
  * 
  * @param packet_1 Le premier objet JSON de packet
@@ -276,24 +360,7 @@ void remplir_root_json_obj(json_t *root, pile_packets *pile) {
    
    mettre_packets_dans_bon_ordre(messages);
    supprimer_packets_en_double_pour_tous_les_messages(messages);
-}
-
-/**
- * Crée un pointeur avec malloc avec la taille spécifiée et gère l'erreur avec un message sur la sortie d'erreur
- * standard et un code de sortie s'il n'y a plus d'espace mémoire.
- *
- * @param size Le nombre d'octets à réserver
- * @return Le pointeur créé
- */
-void *malloc_avec_gestion_erreurs(size_t size) {
-   void *resultat = malloc(size);
-
-   if (resultat == NULL) {
-      fprintf(stderr, "Erreur : Échec d'allocation mémoire\n");
-      exit(ERROR_MEMORY_ALLOCATION);
-   }
-
-   return resultat;
+   gerer_chevauchements_pour_tous_les_messages(messages);
 }
 
 /**
