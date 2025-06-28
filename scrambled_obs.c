@@ -23,7 +23,8 @@ typedef enum {
    ERROR_FILE_ACCESS = 3,          // Problème d'accès aux fichiers (lecture/écriture)
    ERROR_JSON_FORMAT = 4,          // Erreur lors de la génération du format JSON
    ERROR_DUPLICATE_PACKET = 5,     // Paquet en doublon détecté (même ID + seq)
-   ERROR_INVALID_ARGUMENTS = 6
+   ERROR_INVALID_ARGUMENTS = 6,
+   ERROR_JSON_FILE_DUMB = 7
 } ReturnCode;
 
 /*
@@ -41,6 +42,46 @@ typedef enum {
 ||                                                                   ||
 #######################################################################
 */
+
+/**
+ * Affiche root avec une indentation de 2.
+ * 
+ * @param root L'objet JSON root
+*/
+void montrer_resultat_sur_stdout(json_t *root) {
+   char *root_chaine = json_dumps(root, 2);
+   
+   if (root_chaine == NULL) {
+      fprintf(stderr, "Erreur lors de la génération du format JSON\n");
+      exit(ERROR_JSON_FORMAT);
+   }
+   
+   printf("%s", root_chaine);
+}
+
+/**
+ * Enregistre dans db.json root avec une indentation de 2.
+ * 
+ * @param root L'objet JSON root
+*/
+void enregistrer_resultat_dans_fichier(json_t *root) {
+   const char *nom_fichier = "db.json";
+   
+   if (json_dump_file(root, nom_fichier, JSON_INDENT(2))) {
+      fprintf(stderr, "Erreur de dump de fichier JSON pour la création de db.json\n");
+      exit(ERROR_JSON_FILE_DUMB);
+   }
+}
+
+/**
+ * Enregistre dans db.json et affiche root avec une indentation de 2.
+ * 
+ * @param root L'objet JSON root
+*/
+void montrer_resultat(json_t *root) {
+   enregistrer_resultat_dans_fichier(root);
+   montrer_resultat_sur_stdout(root);
+}
 
 /**
  * Crée un pointeur avec malloc avec la taille spécifiée et gère l'erreur avec un message sur la sortie d'erreur
@@ -504,8 +545,7 @@ int main(const int argc, const char *argv[]) {
    remplir_packets_lus(argc, argv, pile);
    json_t *root = json_object();
    remplir_root_json_obj(root, pile);
-   char *s = json_dumps(root, 2);
-   puts(s);
+   montrer_resultat(root);
    json_decref(root);
    supprimer_pile_de_packets(pile);
    free(pile);
