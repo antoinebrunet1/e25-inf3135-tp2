@@ -44,6 +44,86 @@ typedef enum {
 */
 
 /**
+ * Retourne la data totale d'un message.
+ * 
+ * @param packets Le JSON array des packets
+ * @return La data totale du message
+*/
+char *obtenir_data_un_message(json_t *packets) {
+   char *data_packet, *data_message = malloc(256);
+   data_message[0] = '\0';
+   for (int i = 0; i < json_array_size(packets); i++) {
+      json_t *packet = json_array_get(packets, i);
+      const char *data_packet = json_string_value(json_object_get(packet, "data"));
+      strcat(data_message, data_packet);
+   }
+   return data_message;
+}
+
+/**
+ * Ajoute le champ data à un message.
+ * 
+ * @param message L'objet JSON du message
+*/
+void ajouter_data_un_message(json_t *message) {
+   json_t *packets = json_object_get(message, "packets");
+   char *data_message = obtenir_data_un_message(packets);
+   json_object_set(message, "data", json_string(data_message));
+}
+
+/**
+ * Retourne la taille totale d'un message.
+ * 
+ * @param packets Le JSON array des packets
+ * @return La taille totale du message
+*/
+int obtenir_size_un_message(json_t *packets) {
+   json_t *packet;
+   int size_packet, size_message = 0;
+   for (int i = 0; i < json_array_size(packets); i++) {
+      packet = json_array_get(packets, i);
+      size_packet = (int) json_integer_value(json_object_get(packet, "size"));
+      size_message += size_packet;
+   }
+   return size_message;
+}
+
+/**
+ * Ajoute le champ size à un message.
+ * 
+ * @param message L'objet JSON du message
+*/
+void ajouter_size_un_message(json_t *message) {
+   json_t *packets = json_object_get(message, "packets");
+   int size = obtenir_size_un_message(packets);
+   json_object_set(message, "size", json_integer(size));
+}
+
+/**
+ * Ajoute les champs size et data à un message.
+ * 
+ * @param message L'objet JSON du message
+*/
+void ajouter_size_et_data_un_message(json_t *message) {
+   ajouter_size_un_message(message);
+   ajouter_data_un_message(message);
+}
+
+/**
+ * Ajoute les champs size et data à tous les messages.
+ * 
+ * @param messages Le JSON array des messages
+*/
+void ajouter_size_et_data_tous_les_messages(json_t *messages) {
+   json_t *message;
+   
+   for (int i = 0; i < json_array_size(messages); i++) {
+      message = json_array_get(messages, i);
+      ajouter_size_et_data_un_message(message);
+   }
+}
+
+/**
  * Affiche root avec une indentation de 2.
  * 
  * @param root L'objet JSON root
@@ -384,6 +464,18 @@ void ajouter_packet_a_root_json_obj(json_t *root, json_t *messages, Packet *pack
 }
 
 /**
+ * S'occupe de mettre les packets dans le bon ordre, de supprimer les packets en double et de gérer les chevauchements
+ * de packets
+ * 
+ * @param messages Le JSON array de messages
+*/
+void gerer_packets(json_t *messages) {
+   mettre_packets_dans_bon_ordre(messages);
+   supprimer_packets_en_double_pour_tous_les_messages(messages);
+   gerer_chevauchements_pour_tous_les_messages(messages);
+}
+
+/**
  * Remplit l'objet JSON root qui représente les données récupérées.
  * 
  * @param root L'objet JSON root
@@ -392,16 +484,13 @@ void ajouter_packet_a_root_json_obj(json_t *root, json_t *messages, Packet *pack
 void remplir_root_json_obj(json_t *root, pile_packets *pile) {
    json_t *messages = json_array();
    json_object_set_new(root, "messages", messages);
-
    Packet packet;
    while (!pile_de_packets_est_vide(pile)) {
       packet = pop_chainon_de_pile_de_packets(pile);
       ajouter_packet_a_root_json_obj(root, messages, &packet);
    }
-   
-   mettre_packets_dans_bon_ordre(messages);
-   supprimer_packets_en_double_pour_tous_les_messages(messages);
-   gerer_chevauchements_pour_tous_les_messages(messages);
+   gerer_packets(messages);
+   ajouter_size_et_data_tous_les_messages(messages);
 }
 
 /**
