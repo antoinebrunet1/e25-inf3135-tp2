@@ -43,6 +43,52 @@ typedef enum {
 */
 
 /**
+ * Retourne true seulement si deux packets données sont des doublons.
+ * 
+ * @param packet_1 Le premier objet JSON de packet
+ * @param packet_2 Le deuxième objet JSON de packet
+ * @return true seulement si les deux packets sont des doublons
+*/
+bool packets_sont_doublons(json_t *packet_1, json_t *packet_2) {
+   json_t *id_packet_1 = json_object_get(packet_1, "ID");
+   json_t *id_packet_2 = json_object_get(packet_2, "ID");
+   json_t *seq_packet_1 = json_object_get(packet_1, "seq");
+   json_t *seq_packet_2 = json_object_get(packet_2, "seq");
+   
+   return json_equal(id_packet_1, id_packet_2) && json_equal(seq_packet_1, seq_packet_2);
+}
+
+/**
+ * Supprime les doublons pour les packets pour un message donné.
+ * 
+ * @param packets Le JSON array des packets
+*/
+void supprimer_packets_en_double_pour_un_message(json_t *packets) {
+   json_t *packet_precedent = json_array_get(packets, 0), *packet_courant;
+   for (int i = 1; i < json_array_size(packets); i++) {
+      packet_courant = json_array_get(packets, i);
+      if (packets_sont_doublons(packet_precedent, packet_courant)) json_array_remove(packets, i);
+      else packet_precedent = packet_courant;
+   }
+}
+
+/**
+ * Supprime les doublons pour les packets pour chaque message.
+ * 
+ * @param messages Le JSON array des messages
+*/
+void supprimer_packets_en_double_pour_tous_les_messages(json_t *messages) {
+   json_t *message;
+   json_t* packets;
+   
+   for (int i = 0; i < json_array_size(messages); i++) {
+      message = json_array_get(messages, i);
+      packets = json_object_get(message, "packets");
+      supprimer_packets_en_double_pour_un_message(packets);
+   }
+}
+
+/**
  * Effectue un swap de deux objets JSON de packets du tri QuickSort sur les packets selon le offset.
  * 
  * @param packets Le JSON array des packets
@@ -229,6 +275,7 @@ void remplir_root_json_obj(json_t *root, pile_packets *pile) {
    }
    
    mettre_packets_dans_bon_ordre(messages);
+   supprimer_packets_en_double_pour_tous_les_messages(messages);
 }
 
 /**
