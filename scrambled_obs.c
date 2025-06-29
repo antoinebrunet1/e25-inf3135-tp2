@@ -24,7 +24,8 @@ typedef enum {
    ERROR_JSON_FORMAT = 4,          // Erreur lors de la génération du format JSON
    ERROR_DUPLICATE_PACKET = 5,     // Paquet en doublon détecté (même ID + seq)
    ERROR_INVALID_ARGUMENTS = 6,
-   ERROR_JSON_FILE_DUMB = 7
+   ERROR_JSON_FILE_DUMB = 7,
+   ERROR_FILE_OPENING = 8
 } ReturnCode;
 
 typedef struct {
@@ -64,16 +65,27 @@ typedef struct {
 */
 
 /**
+ * Retourne le nombre de packets dans le message à un indice donné.
+ * 
+ * @param messages Le JSON array des messages
+ * @param indice L'indice
+ * @return Le nombre de packets dans le message à l'indice donné
+*/
+int obtenir_nb_packets_dans_message(json_t *messages, int indice) {
+   return json_array_size(json_object_get(json_array_get(messages, indice), "packets"));
+}
+
+/**
  * Retourne l'indice dans le JSON array messages du message avec le plus de packets.
  * 
  * @param messages Le JSON array des messages
  * @return L'indice dans le JSON array messages du message avec le plus de packets
 */
 int obtenir_indice_messsage_avec_le_plus_de_packets(json_t *messages) {
-   int max = (int) json_integer_value(json_object_get(json_array_get(messages, 0), "size")), indice_max = 0, nb_packets;
+   int max = obtenir_nb_packets_dans_message(messages, 0), indice_max = 0, nb_packets;
    for (int i = 1; i < json_array_size(messages); i++) {
-      if ((int) json_integer_value(json_object_get(json_array_get(messages, i), "size")) > max) {
-         max = (int) json_integer_value(json_object_get(json_array_get(messages, i), "size"));
+      if (obtenir_nb_packets_dans_message(messages, i) > max) {
+         max = obtenir_nb_packets_dans_message(messages, i);
          indice_max = i;
       }
    }
@@ -92,7 +104,7 @@ messsage_avec_le_plus_de_packets_t *obtenir_messsage_avec_le_plus_de_packets(jso
    messsage_avec_le_plus_de_packets_t *messsage_avec_le_plus_de_packets =
       malloc(sizeof(messsage_avec_le_plus_de_packets_t));
    messsage_avec_le_plus_de_packets->ID = (int) json_integer_value(json_object_get(message, "ID"));
-   messsage_avec_le_plus_de_packets->nb_packets = (int) json_integer_value(json_object_get(message, "size"));
+   messsage_avec_le_plus_de_packets->nb_packets = json_array_size(json_object_get(message, "packets"));
    
    return messsage_avec_le_plus_de_packets;
 }
@@ -333,7 +345,7 @@ void gerer_chevauchements_pour_tous_les_messages(json_t *messages, statistiques_
    for (int i = 0; i < json_array_size(messages); i++) {
       message = json_array_get(messages, i);
       chevauchement_t chevauchement = {(int) json_integer_value(json_object_get(message, "ID")), 0};
-      (statistiques->chevauchements)[i] = &chevauchement;
+      (statistiques->chevauchements)[i * sizeof(chevauchement_t)] = &chevauchement;
       packets = json_object_get(message, "packets");
       gerer_chevauchements_pour_un_message(packets, statistiques, &chevauchement);
    }
@@ -735,6 +747,133 @@ statistiques_t *obtenir_statistiques(void) {
 }
 
 /**
+ * Retourne une chaîne qui est la concaténation d'une chaîne donnée et un d'un int donné suivie d'un saut de ligne.
+ * 
+ * @param msg La chaîne dans la concaténation
+ * @param nb Le nombre dans la concaténation
+ * @return Le résultat de la concaténation
+*/
+char *obtenir_ligne_msg_nb(char* msg, int nb) {
+   char *ligne = malloc(strlen(msg) + 8);
+   ligne[0] = '\0';
+   strcat(ligne, msg);
+   char chaine_nb[6];
+   sprintf(chaine_nb, "%d", nb);
+   strcat(ligne, chaine_nb);
+   strcat(ligne, "\n");
+   return ligne;
+}
+
+/**
+ * Retourne une chaîne vide de taille donnée (incluant le \0).
+ * 
+ * @param taille La taille pour malloc
+ * @return Une chaîne vide de la taille donnée (incluant le \0)
+*/
+char *obtenir_chaine_vide(size_t taille) {
+   char *chaine = malloc(taille);
+   chaine[0] = '\0';
+   return chaine;
+}
+
+/**
+ * Retourne la chaîne qui indique l'ID du message qui a le plus de packets et le nombre de packets du message.
+ * 
+ * @param statistiques La struct qui représente les statistiques
+ * @return La chaîne qui indique l'ID du message qui a le plus de packets et le nombre de packets du message
+*/
+char *obtenir_ligne_messsage_avec_le_plus_de_packets(statistiques_t *statistiques) {
+   char *ligne = obtenir_chaine_vide(59);
+   strcat(ligne, obtenir_ligne_msg_nb("Message avec le plus de paquets: ID ",
+      statistiques->messsage_avec_le_plus_de_packets->ID));
+   ligne[strlen(ligne) - 1] = '\0'; // Pour retirer le saut de ligne
+   strcat(ligne, obtenir_ligne_msg_nb(" (", statistiques->messsage_avec_le_plus_de_packets->nb_packets));
+   ligne[strlen(ligne) - 1] = '\0'; // Pour retirer le saut de ligne
+   strcat(ligne, " paquets)\n");
+   return ligne;
+}
+
+/**
+ * Retourne la chaîne qui indique combien de chevauchements il y a un pour un certain message.
+ * 
+ * @param chevauchement La struct qui indique combien de chevauchements il y a pour le message identifié dans la struct
+ * par son ID
+ * @return La chaîne qui indique combien de chevauchements il y a un pour le message
+*/
+char *obtenir_ligne_message_avec_chevauchement(chevauchement_t *chevauchement) {
+   char *ligne = malloc(42);
+   ligne[0] = '\0';
+   strcat(ligne, obtenir_ligne_msg_nb("  - Message ID ", chevauchement->ID_message));
+   ligne[strlen(ligne) - 1] = '\0'; // Pour retirer le saut de ligne
+   strcat(ligne, obtenir_ligne_msg_nb(": ", chevauchement->nb_chevauchements));
+   ligne[strlen(ligne) - 1] = '\0'; // Pour retirer le saut de ligne
+   strcat(ligne, " chevauchements\n");
+   return ligne;
+}
+
+/**
+ * Retourne la chaîne formée de plusieurs lignes qui indique le nombre de messages avec chevauchements et le nombre de
+ * chevauchements pour chaque message.
+ * 
+ * @param statistiques La struct qui représente les statistiques
+ * @return La chaîne formée de plusieurs lignes qui indique le nombre de messages avec chevauchements et le nombre de
+ * chevauchements pour chaque message
+*/
+char *obtenir_lignes_messages_avec_chevauchement(statistiques_t *statistiques) {
+   chevauchement_t **chevauchements = statistiques->chevauchements;
+   char *chaine = malloc(420);
+   chaine[0] = '\0';
+   strcat(chaine, obtenir_ligne_msg_nb("Messages avec chevauchement: ", sizeof(*chevauchements) -
+      sizeof((*chevauchements)[0])));
+   for (int i = 0; i < sizeof(chevauchements) / sizeof(chevauchements[0]); i++)
+      strcat(chaine, obtenir_ligne_message_avec_chevauchement(chevauchements[i * sizeof(chevauchement_t)]));
+   return chaine;
+}
+
+/**
+ * Retourne la chaîne pour les statistiques.
+ * 
+ * @param statistiques La struct qui représente les statistiques
+ * @return La chaîne pour les statistiques
+*/
+char *obtenir_chaine_stats(statistiques_t *statistiques) {
+   char *chaine = obtenir_chaine_vide(2046);
+   strcat(chaine, obtenir_ligne_msg_nb("=== STATISTIQUES ===\nPaquets reçus: ", statistiques->nb_packets_recus));
+   strcat(chaine, obtenir_ligne_msg_nb("Paquets dupliqués: ", statistiques->nb_packets_dupliques));
+   strcat(chaine, obtenir_lignes_messages_avec_chevauchement(statistiques));
+   strcat(chaine, obtenir_ligne_msg_nb("Messages sans chevauchement: ", statistiques->nb_messages_sans_chevauchement));
+   strcat(chaine, obtenir_ligne_messsage_avec_le_plus_de_packets(statistiques));
+   strcat(chaine, obtenir_ligne_msg_nb("Messages totaux: ", statistiques->nb_messages));
+   return chaine;
+}
+
+/**
+ * Valide que le descripteur de fichier du fichier n'est pas null pour l'ouverture.
+ *
+ * @param fichier Le fichier
+ */
+void valider_fichier_ouverture(const FILE *fichier) {
+   if (fichier == NULL) {
+      fprintf(stderr, "Erreur : Erreur d'ouverture de fichier");
+      exit(ERROR_FILE_OPENING);
+   }
+}
+
+/**
+ * Enregistre les statistiques dans le fichier statistiques.txt.
+ * 
+ * @param statistiques La struct qui représente les statistiques
+*/
+void enregistrer_stats(statistiques_t *statistiques) {
+   char *chaine = obtenir_chaine_stats(statistiques);
+   chaine[strlen(chaine) - 1] = '\0'; // Pour retirer le saut de ligne
+   FILE *fichier = fopen("statistiques.txt", "w");
+   valider_fichier_ouverture(fichier);
+   fprintf(fichier, "%s", chaine);
+   fclose(fichier);
+}
+
+/**
  * Fonction principale du programme
  *
  * @param argc Le nombre d'arguments
@@ -750,6 +889,7 @@ int main(const int argc, const char *argv[]) {
    remplir_root_json_obj(root, pile, statistiques);
    remplir_statistiques_manquantes(statistiques, root);
    montrer_resultat(root);
+   enregistrer_stats(statistiques);
    json_decref(root);
    supprimer_pile_de_packets(pile);
    free(pile);
