@@ -27,6 +27,26 @@ typedef enum {
    ERROR_JSON_FILE_DUMB = 7
 } ReturnCode;
 
+typedef struct {
+   int ID_message;
+   int nb_chevauchements;
+} chevauchement_t;
+
+typedef struct {
+   int ID;
+   int nb_packets;
+} messsage_avec_le_plus_de_packets_t;
+
+typedef struct {
+   int nb_packets_recus;
+   int nb_packets_dupliques;
+   int nb_messages_avec_chevauchement;
+   int nb_messages_sans_chevauchement;
+   messsage_avec_le_plus_de_packets_t *messsage_avec_le_plus_de_packets;
+   int nb_messages;
+   chevauchement_t *chevauchements[];
+} statistiques_t;
+
 /*
 ##############################################
 ||                                          ||
@@ -42,6 +62,53 @@ typedef enum {
 ||                                                                   ||
 #######################################################################
 */
+
+/**
+ * Retourne l'indice dans le JSON array messages du message avec le plus de packets.
+ * 
+ * @param messages Le JSON array des messages
+ * @return L'indice dans le JSON array messages du message avec le plus de packets
+*/
+int obtenir_indice_messsage_avec_le_plus_de_packets(json_t *messages) {
+   int max = (int) json_integer_value(json_object_get(json_array_get(messages, 0), "size")), indice_max = 0, nb_packets;
+   for (int i = 1; i < json_array_size(messages); i++) {
+      if ((int) json_integer_value(json_object_get(json_array_get(messages, i), "size")) > max) {
+         max = (int) json_integer_value(json_object_get(json_array_get(messages, i), "size"));
+         indice_max = i;
+      }
+   }
+   return indice_max;
+}
+
+/**
+ * Retourne la valeur du champ messsage_avec_le_plus_de_packets de la struct qui représente les statistiques.
+ * 
+ * @param messages Le JSON array des messages
+ * @return La valeur du champ messsage_avec_le_plus_de_packets de la struct qui représente les statistiques
+*/
+messsage_avec_le_plus_de_packets_t *obtenir_messsage_avec_le_plus_de_packets(json_t *messages) {
+   int indice = obtenir_indice_messsage_avec_le_plus_de_packets(messages);
+   json_t *message = json_array_get(messages, indice);
+   messsage_avec_le_plus_de_packets_t *messsage_avec_le_plus_de_packets =
+      malloc(sizeof(messsage_avec_le_plus_de_packets_t));
+   messsage_avec_le_plus_de_packets->ID = (int) json_integer_value(json_object_get(message, "ID"));
+   messsage_avec_le_plus_de_packets->nb_packets = (int) json_integer_value(json_object_get(message, "size"));
+   
+   return messsage_avec_le_plus_de_packets;
+}
+
+/**
+ * Remplit les champs manquants (nb_packets_recus, messsage_avec_le_plus_de_packets et nb_messages) de la struct qui
+ * représente les statistiques.
+ * 
+ * @param statistiques La struct qui représente les statistiques
+ * @param root L'objet JSON root
+*/ 
+void remplir_statistiques_manquantes(statistiques_t *statistiques, json_t *root) {
+   json_t *messages = json_object_get(root, "messages");
+   statistiques->messsage_avec_le_plus_de_packets = obtenir_messsage_avec_le_plus_de_packets(messages);
+   statistiques->nb_messages = json_array_size(messages);
+}
 
 /**
  * Retourne la data totale d'un message.
@@ -634,6 +701,8 @@ int main(const int argc, const char *argv[]) {
    remplir_packets_lus(argc, argv, pile);
    json_t *root = json_object();
    remplir_root_json_obj(root, pile);
+   statistiques_t *statistiques = malloc(sizeof(statistiques_t));
+   remplir_statistiques_manquantes(statistiques, root);
    montrer_resultat(root);
    json_decref(root);
    supprimer_pile_de_packets(pile);
