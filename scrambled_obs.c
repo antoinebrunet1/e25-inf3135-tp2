@@ -821,8 +821,7 @@ char *obtenir_lignes_messages_avec_chevauchement(statistiques_t *statistiques) {
    chevauchement_t **chevauchements = statistiques->chevauchements;
    char *chaine = malloc(420);
    chaine[0] = '\0';
-   strcat(chaine, obtenir_ligne_msg_nb("Messages avec chevauchement: ", sizeof(*chevauchements) -
-      sizeof((*chevauchements)[0])));
+   strcat(chaine, obtenir_ligne_msg_nb("Messages avec chevauchement: ", statistiques->nb_messages_avec_chevauchement));
    for (int i = 0; i < sizeof(chevauchements) / sizeof(chevauchements[0]); i++)
       strcat(chaine, obtenir_ligne_message_avec_chevauchement(chevauchements[i * sizeof(chevauchement_t)]));
    return chaine;
