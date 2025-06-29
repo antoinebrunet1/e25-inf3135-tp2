@@ -265,19 +265,41 @@ char *obtenir_nouvelle_data_packet(json_t *packet, int vraie_taille_packet) {
 }
 
 /**
+ * Met à jour les champs nb_messages_avec_chevauchement et nb_messages_sans_chevauchement de la struct qui représente
+ * les statistiques.
+ * 
+ * @param champ_size_packet Le champs size d'un packet
+ * @param diff_offset offset du 2e packet - offset du 1er packet
+ * @param statistiques La struct qui représente les statistiques
+ * @param chevauchement struct de chevauchements pour le message pour les statistiques
+*/
+void ajouter_stats_nb_avec_sans_chevauchements(int champ_size_packet, int diff_offset, statistiques_t *statistiques,
+      chevauchement_t *chevauchement) {
+   if (champ_size_packet >= diff_offset) {
+      statistiques->nb_messages_avec_chevauchement++;
+      statistiques->nb_messages_sans_chevauchement--;
+      chevauchement->nb_chevauchements++;
+   }
+}
+
+/**
  * Retourne la vraie taille d'un packet (le minumum entre la taille récupérée et la différence d'offset avec l'offset
  * suivant).
  * 
  * @param packet L'objet JSON de packet
  * @param packet_suivant L'objet JSON du packet suivant
+ * @param statistiques La struct qui représente les statistiques
+ * @param chevauchement struct de chevauchements pour le message pour les statistiques
  * @return La vraie taille du packet (le minumum entre la taille récupérée et la différence d'offset avec l'offset
  * suivant)
 */
-int obtenir_vraie_taille_packet(json_t *packet, json_t *packet_suivant) {
+int obtenir_vraie_taille_packet(json_t *packet, json_t *packet_suivant, statistiques_t *statistiques,
+      chevauchement_t *chevauchement) {
    int champ_size_packet = (int) json_integer_value(json_object_get(packet, "size"));
    int offset_packet = (int) json_integer_value(json_object_get(packet, "offset"));
    int offset_packet_suivant = (int) json_integer_value(json_object_get(packet_suivant, "offset"));
    int diff_offset = offset_packet_suivant - offset_packet;
+   ajouter_stats_nb_avec_sans_chevauchements(champ_size_packet, diff_offset, statistiques, chevauchement);
    
    return (champ_size_packet < diff_offset) ? champ_size_packet : diff_offset;
 }
@@ -286,13 +308,16 @@ int obtenir_vraie_taille_packet(json_t *packet, json_t *packet_suivant) {
  * Gère les chevauchements entre les packets pour un message.
  * 
  * @param packets Le JSON array des packets
+ * @param statistiques La struct qui représente les statistiques
+ * @param chevauchement struct de chevauchements pour le message pour les statistiques
 */
-void gerer_chevauchements_pour_un_message(json_t *packets) {
+void gerer_chevauchements_pour_un_message(json_t *packets, statistiques_t *statistiques,
+      chevauchement_t *chevauchement) {
    json_t *packet, *packet_suivant;
    for (int i = 0; i < json_array_size(packets) - 1; i++) {
       packet = json_array_get(packets, i);
       packet_suivant = json_array_get(packets, i + 1);
-      int vraie_taille_packet = obtenir_vraie_taille_packet(packet, packet_suivant);
+      int vraie_taille_packet = obtenir_vraie_taille_packet(packet, packet_suivant, statistiques, chevauchement);
       json_object_set(packet, "data", json_string(obtenir_nouvelle_data_packet(packet, vraie_taille_packet)));
       json_object_set(packet, "size", json_integer(vraie_taille_packet));
    }
@@ -302,15 +327,16 @@ void gerer_chevauchements_pour_un_message(json_t *packets) {
  * Gère les chevauchements entre les packets pour tous les messages.
  * 
  * @param messages Le JSON array des messages
+ * @param statistiques La struct qui représente les statistiques
 */
-void gerer_chevauchements_pour_tous_les_messages(json_t *messages) {
-   json_t *message;
-   json_t* packets;
-   
+void gerer_chevauchements_pour_tous_les_messages(json_t *messages, statistiques_t *statistiques) {
+   json_t *message, *packets;
    for (int i = 0; i < json_array_size(messages); i++) {
       message = json_array_get(messages, i);
+      chevauchement_t chevauchement = {(int) json_integer_value(json_object_get(message, "ID")), 0};
+      (statistiques->chevauchements)[i] = &chevauchement;
       packets = json_object_get(message, "packets");
-      gerer_chevauchements_pour_un_message(packets);
+      gerer_chevauchements_pour_un_message(packets, statistiques, &chevauchement);
    }
 }
 
@@ -319,27 +345,31 @@ void gerer_chevauchements_pour_tous_les_messages(json_t *messages) {
  * 
  * @param packet_1 Le premier objet JSON de packet
  * @param packet_2 Le deuxième objet JSON de packet
+ * @param statistiques La struct qui représente les statistiques
  * @return true seulement si les deux packets sont des doublons
 */
-bool packets_sont_doublons(json_t *packet_1, json_t *packet_2) {
+bool packets_sont_doublons(json_t *packet_1, json_t *packet_2, statistiques_t *statistiques) {
    json_t *id_packet_1 = json_object_get(packet_1, "ID");
    json_t *id_packet_2 = json_object_get(packet_2, "ID");
    json_t *seq_packet_1 = json_object_get(packet_1, "seq");
    json_t *seq_packet_2 = json_object_get(packet_2, "seq");
-   
-   return json_equal(id_packet_1, id_packet_2) && json_equal(seq_packet_1, seq_packet_2);
+   bool packets_sont_doublons = json_equal(id_packet_1, id_packet_2) && json_equal(seq_packet_1, seq_packet_2);
+   if (packets_sont_doublons)
+      statistiques->nb_packets_dupliques++;
+   return packets_sont_doublons;
 }
 
 /**
  * Supprime les doublons pour les packets pour un message donné.
  * 
  * @param packets Le JSON array des packets
+ * @param statistiques La struct qui représente les statistiques
 */
-void supprimer_packets_en_double_pour_un_message(json_t *packets) {
+void supprimer_packets_en_double_pour_un_message(json_t *packets, statistiques_t *statistiques) {
    json_t *packet_precedent = json_array_get(packets, 0), *packet_courant;
    for (int i = 1; i < json_array_size(packets); i++) {
       packet_courant = json_array_get(packets, i);
-      if (packets_sont_doublons(packet_precedent, packet_courant)) json_array_remove(packets, i);
+      if (packets_sont_doublons(packet_precedent, packet_courant, statistiques)) json_array_remove(packets, i);
       else packet_precedent = packet_courant;
    }
 }
@@ -348,15 +378,16 @@ void supprimer_packets_en_double_pour_un_message(json_t *packets) {
  * Supprime les doublons pour les packets pour chaque message.
  * 
  * @param messages Le JSON array des messages
+ * @param statistiques La struct qui représente les statistiques
 */
-void supprimer_packets_en_double_pour_tous_les_messages(json_t *messages) {
+void supprimer_packets_en_double_pour_tous_les_messages(json_t *messages, statistiques_t *statistiques) {
    json_t *message;
    json_t* packets;
    
    for (int i = 0; i < json_array_size(messages); i++) {
       message = json_array_get(messages, i);
       packets = json_object_get(message, "packets");
-      supprimer_packets_en_double_pour_un_message(packets);
+      supprimer_packets_en_double_pour_un_message(packets, statistiques);
    }
 }
 
@@ -535,11 +566,12 @@ void ajouter_packet_a_root_json_obj(json_t *root, json_t *messages, Packet *pack
  * de packets
  * 
  * @param messages Le JSON array de messages
+ * @param statistiques La struct qui représente les statistiques
 */
-void gerer_packets(json_t *messages) {
+void gerer_packets(json_t *messages, statistiques_t *statistiques) {
    mettre_packets_dans_bon_ordre(messages);
-   supprimer_packets_en_double_pour_tous_les_messages(messages);
-   gerer_chevauchements_pour_tous_les_messages(messages);
+   supprimer_packets_en_double_pour_tous_les_messages(messages, statistiques);
+   gerer_chevauchements_pour_tous_les_messages(messages, statistiques);
 }
 
 /**
@@ -547,8 +579,9 @@ void gerer_packets(json_t *messages) {
  * 
  * @param root L'objet JSON root
  * @param pile La pile
+ * @param statistiques La struct qui représente les statistiques
 */
-void remplir_root_json_obj(json_t *root, pile_packets *pile) {
+void remplir_root_json_obj(json_t *root, pile_packets *pile, statistiques_t *statistiques) {
    json_t *messages = json_array();
    json_object_set_new(root, "messages", messages);
    Packet packet;
@@ -556,7 +589,7 @@ void remplir_root_json_obj(json_t *root, pile_packets *pile) {
       packet = pop_chainon_de_pile_de_packets(pile);
       ajouter_packet_a_root_json_obj(root, messages, &packet);
    }
-   gerer_packets(messages);
+   gerer_packets(messages, statistiques);
    ajouter_size_et_data_tous_les_messages(messages);
 }
 
@@ -632,17 +665,16 @@ void empiler_packet(const char *ligne, pile_packets *pile) {
  *
  * @param stream Le stream
  * @param pile La pile
+ * @param statistiques La struct qui représente les statistiques
  */
-void empiler_packets(FILE* stream, pile_packets *pile) {
+void empiler_packets(FILE* stream, pile_packets *pile, statistiques_t *statistiques) {
    char *ligne = malloc_avec_gestion_erreurs(256);
    initialiser_pile_de_packets(pile);
-
    while (fgets(ligne, 256, stream)) {
-      // Supprime le saut de ligne s'il y en a un.
-      ligne[strcspn(ligne, "\n")] = '\0';
+      statistiques->nb_packets_recus++;
+      ligne[strcspn(ligne, "\n")] = '\0'; // Supprime le saut de ligne s'il y en a un.
       empiler_packet(ligne, pile);
    }
-
    free(ligne);
 }
 
@@ -664,14 +696,15 @@ void valider_fichier(const FILE *fichier) {
  * @param argc Le nombre d'arguments du programme
  * @param argv Les arguments du programme
  * @param pile La pile
+ * @param statistiques La struct qui représente les statistiques
  */
-void remplir_packets_lus(const int argc, const char *argv[], pile_packets *pile) {
+void remplir_packets_lus(const int argc, const char *argv[], pile_packets *pile, statistiques_t *statistiques) {
    if (argc == 1) {
-      empiler_packets(stdin, pile);
+      empiler_packets(stdin, pile, statistiques);
    } else { // Si argc == 2
       FILE *fichier = fopen(argv[1], "r");
       valider_fichier(fichier);
-      empiler_packets(fichier, pile);
+      empiler_packets(fichier, pile, statistiques);
       fclose(fichier);
    }
 }
@@ -698,10 +731,10 @@ void valider_arguments_main(const int argc) {
 int main(const int argc, const char *argv[]) {
    valider_arguments_main(argc);
    pile_packets *pile = malloc_avec_gestion_erreurs(sizeof(pile_packets));
-   remplir_packets_lus(argc, argv, pile);
-   json_t *root = json_object();
-   remplir_root_json_obj(root, pile);
    statistiques_t *statistiques = malloc(sizeof(statistiques_t));
+   remplir_packets_lus(argc, argv, pile, statistiques);
+   json_t *root = json_object();
+   remplir_root_json_obj(root, pile, statistiques);
    remplir_statistiques_manquantes(statistiques, root);
    montrer_resultat(root);
    json_decref(root);
