@@ -277,7 +277,6 @@ void ajouter_stats_nb_avec_sans_chevauchements(int champ_size_packet, int diff_o
       chevauchement_t *chevauchement) {
    if (champ_size_packet >= diff_offset) {
       statistiques->nb_messages_avec_chevauchement++;
-      statistiques->nb_messages_sans_chevauchement--;
       chevauchement->nb_chevauchements++;
    }
 }
@@ -722,6 +721,20 @@ void valider_arguments_main(const int argc) {
 }
 
 /**
+ * Retourne la struct intialisée qui représente les statistiques
+ * 
+ * @return La struct intialisée qui représente les statistiques
+*/
+statistiques_t *obtenir_statistiques(void) {
+   statistiques_t *statistiques = malloc(sizeof(statistiques_t));
+   statistiques->nb_packets_recus = 0;
+   statistiques->nb_packets_dupliques = 0;
+   statistiques->nb_messages_avec_chevauchement = 0;
+   
+   return statistiques;
+}
+
+/**
  * Fonction principale du programme
  *
  * @param argc Le nombre d'arguments
@@ -731,7 +744,7 @@ void valider_arguments_main(const int argc) {
 int main(const int argc, const char *argv[]) {
    valider_arguments_main(argc);
    pile_packets *pile = malloc_avec_gestion_erreurs(sizeof(pile_packets));
-   statistiques_t *statistiques = malloc(sizeof(statistiques_t));
+   statistiques_t *statistiques = obtenir_statistiques();
    remplir_packets_lus(argc, argv, pile, statistiques);
    json_t *root = json_object();
    remplir_root_json_obj(root, pile, statistiques);
