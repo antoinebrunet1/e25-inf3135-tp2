@@ -109,8 +109,8 @@ messsage_avec_le_plus_de_packets_t *obtenir_messsage_avec_le_plus_de_packets(jso
 }
 
 /**
- * Remplit les champs manquants (nb_packets_recus, messsage_avec_le_plus_de_packets et nb_messages) de la struct qui
- * représente les statistiques.
+ * Remplit les champs manquants (messsage_avec_le_plus_de_packets et nb_messages) de la struct qui représente les
+ * statistiques.
  * 
  * @param statistiques La struct qui représente les statistiques
  * @param root L'objet JSON root
