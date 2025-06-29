@@ -42,7 +42,6 @@ typedef struct {
    int nb_packets_recus;
    int nb_packets_dupliques;
    int nb_messages_avec_chevauchement;
-   int nb_messages_sans_chevauchement;
    messsage_avec_le_plus_de_packets_t *messsage_avec_le_plus_de_packets;
    int nb_messages;
    chevauchement_t *chevauchements[];
@@ -277,15 +276,14 @@ char *obtenir_nouvelle_data_packet(json_t *packet, int vraie_taille_packet) {
 }
 
 /**
- * Met à jour les champs nb_messages_avec_chevauchement et nb_messages_sans_chevauchement de la struct qui représente
- * les statistiques.
+ * Met à jour le champs nb_messages_avec_chevauchement de la struct qui représente les statistiques.
  * 
  * @param champ_size_packet Le champs size d'un packet
  * @param diff_offset offset du 2e packet - offset du 1er packet
  * @param statistiques La struct qui représente les statistiques
  * @param chevauchement struct de chevauchements pour le message pour les statistiques
 */
-void ajouter_stats_nb_avec_sans_chevauchements(int champ_size_packet, int diff_offset, statistiques_t *statistiques,
+void ajouter_stats_nb_avec_chevauchements(int champ_size_packet, int diff_offset, statistiques_t *statistiques,
       chevauchement_t *chevauchement) {
    if (champ_size_packet >= diff_offset) {
       statistiques->nb_messages_avec_chevauchement++;
@@ -310,7 +308,7 @@ int obtenir_vraie_taille_packet(json_t *packet, json_t *packet_suivant, statisti
    int offset_packet = (int) json_integer_value(json_object_get(packet, "offset"));
    int offset_packet_suivant = (int) json_integer_value(json_object_get(packet_suivant, "offset"));
    int diff_offset = offset_packet_suivant - offset_packet;
-   ajouter_stats_nb_avec_sans_chevauchements(champ_size_packet, diff_offset, statistiques, chevauchement);
+   ajouter_stats_nb_avec_chevauchements(champ_size_packet, diff_offset, statistiques, chevauchement);
    
    return (champ_size_packet < diff_offset) ? champ_size_packet : diff_offset;
 }
@@ -841,7 +839,7 @@ char *obtenir_chaine_stats(statistiques_t *statistiques) {
    strcat(chaine, obtenir_ligne_msg_nb("=== STATISTIQUES ===\nPaquets reçus: ", statistiques->nb_packets_recus));
    strcat(chaine, obtenir_ligne_msg_nb("Paquets dupliqués: ", statistiques->nb_packets_dupliques));
    strcat(chaine, obtenir_lignes_messages_avec_chevauchement(statistiques));
-   strcat(chaine, obtenir_ligne_msg_nb("Messages sans chevauchement: ", statistiques->nb_messages_sans_chevauchement));
+   strcat(chaine, obtenir_ligne_msg_nb("Messages sans chevauchement: ", statistiques->nb_messages - statistiques->nb_messages_avec_chevauchement));
    strcat(chaine, obtenir_ligne_messsage_avec_le_plus_de_packets(statistiques));
    strcat(chaine, obtenir_ligne_msg_nb("Messages totaux: ", statistiques->nb_messages));
    return chaine;
