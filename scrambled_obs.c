@@ -214,7 +214,7 @@ void montrer_resultat_sur_stdout(json_t *root) {
       exit(ERROR_JSON_FORMAT);
    }
    
-   printf("%s", root_chaine);
+   printf("%s\n", root_chaine);
 }
 
 /**
