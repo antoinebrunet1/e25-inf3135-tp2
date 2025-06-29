@@ -755,7 +755,7 @@ char *obtenir_ligne_msg_nb(char* msg, int nb) {
    char *ligne = malloc(strlen(msg) + 8);
    ligne[0] = '\0';
    strcat(ligne, msg);
-   char chaine_nb[6];
+   char chaine_nb[7];
    sprintf(chaine_nb, "%d", nb);
    strcat(ligne, chaine_nb);
    strcat(ligne, "\n");
@@ -799,7 +799,7 @@ char *obtenir_ligne_messsage_avec_le_plus_de_packets(statistiques_t *statistique
  * @return La chaîne qui indique combien de chevauchements il y a un pour le message
 */
 char *obtenir_ligne_message_avec_chevauchement(chevauchement_t *chevauchement) {
-   char *ligne = malloc(42);
+   char *ligne = malloc(44);
    ligne[0] = '\0';
    strcat(ligne, obtenir_ligne_msg_nb("  - Message ID ", chevauchement->ID_message));
    ligne[strlen(ligne) - 1] = '\0'; // Pour retirer le saut de ligne
