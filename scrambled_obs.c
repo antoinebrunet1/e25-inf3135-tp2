@@ -889,6 +889,7 @@ void enregistrer_stats(statistiques_t *statistiques) {
 
 void liberer_statistiques(statistiques_t *statistiques) {
    free(statistiques->messsage_avec_le_plus_de_packets);
+   free(statistiques->chevauchements);
    free(statistiques);
 }
 
