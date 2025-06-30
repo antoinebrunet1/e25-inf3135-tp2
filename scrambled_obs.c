@@ -44,7 +44,7 @@ typedef struct {
    int nb_messages_avec_chevauchement;
    messsage_avec_le_plus_de_packets_t *messsage_avec_le_plus_de_packets;
    int nb_messages;
-   chevauchement_t *chevauchements[];
+   chevauchement_t *chevauchements;
 } statistiques_t;
 
 /*
@@ -347,9 +347,9 @@ void gerer_chevauchements_pour_tous_les_messages(json_t *messages, statistiques_
    for (int i = 0; i < json_array_size(messages); i++) {
       message = json_array_get(messages, i);
       chevauchement_t chevauchement = {(int) json_integer_value(json_object_get(message, "ID")), 0};
-      (statistiques->chevauchements)[i * sizeof(chevauchement_t)] = &chevauchement;
+      *(statistiques->chevauchements + i * sizeof(chevauchement_t*)) = chevauchement;
       packets = json_object_get(message, "packets");
-      gerer_chevauchements_pour_un_message(packets, statistiques, &chevauchement);
+      gerer_chevauchements_pour_un_message(packets, statistiques, statistiques->chevauchements + i * sizeof(chevauchement_t*));
    }
 }
 
@@ -743,6 +743,7 @@ void valider_arguments_main(const int argc) {
 */
 statistiques_t *obtenir_statistiques(void) {
    statistiques_t *statistiques = malloc(sizeof(statistiques_t));
+   statistiques->chevauchements = malloc(100 * sizeof(chevauchement_t*));
    statistiques->nb_packets_recus = 0;
    statistiques->nb_packets_dupliques = 0;
    statistiques->nb_messages_avec_chevauchement = 0;
@@ -830,11 +831,11 @@ char *obtenir_ligne_message_avec_chevauchement(chevauchement_t *chevauchement) {
  * chevauchements pour chaque message
 */
 char *obtenir_lignes_messages_avec_chevauchement(statistiques_t *statistiques) {
-   chevauchement_t **chevauchements = statistiques->chevauchements;
+   chevauchement_t *chevauchements = statistiques->chevauchements;
    char *chaine = obtenir_chaine_vide(420);
    strcat_avec_free_2e_chaine(chaine, "Messages avec chevauchement: ", statistiques->nb_messages_avec_chevauchement);
-   for (int i = 0; i < sizeof(chevauchements) / sizeof(chevauchements[0]); i++) {
-      char *ligne_message_avec_chevauchement = obtenir_ligne_message_avec_chevauchement(chevauchements[i * sizeof(chevauchement_t)]);
+   for (int i = 0; i < statistiques->nb_messages; i++) {
+      char *ligne_message_avec_chevauchement = obtenir_ligne_message_avec_chevauchement(chevauchements + (i * sizeof(chevauchement_t*)));
       strcat(chaine, ligne_message_avec_chevauchement);
       free(ligne_message_avec_chevauchement);
    }
