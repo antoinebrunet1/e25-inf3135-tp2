@@ -132,8 +132,12 @@ messsage_avec_le_plus_de_packets_t *obtenir_messsage_avec_le_plus_de_packets(jso
  * 
  * @param statistiques La struct qui représente les statistiques
  * @param root L'objet JSON root
+ * @param argc Le nombre d'arguments du programme
 */ 
-void remplir_statistiques_manquantes(statistiques_t *statistiques, json_t *root) {
+void remplir_statistiques_manquantes(statistiques_t *statistiques, json_t *root, int argc) {
+   if (argc != 4) {
+      return;
+   }
    json_t *messages = json_object_get(root, "messages");
    statistiques->messsage_avec_le_plus_de_packets = obtenir_messsage_avec_le_plus_de_packets(messages);
    statistiques->nb_messages = json_array_size(messages);
@@ -725,13 +729,29 @@ void remplir_packets_lus(const int argc, const char *argv[], pile_packets *pile,
 }
 
 /**
- * Valide que le nombre d'arguments du programme n'est pas supérieur à 2.
+ * Retourne true seulement si les arguments du programme sont valides.
+ * 
+ * @param argc Le nombre d'arguments du programme
+ * @param argv Les arguments du programme
+ * @return true seulement si les arguments du programme sont valides.
+*/
+bool arguments_sont_valides(const int argc, const char *argv[]) {
+   if (argc == 3 || argc > 4)
+      return false;
+   if (argc == 4 && strcmp(argv[2], "-S"))
+      return false;
+   return true;
+}
+
+/**
+ * Valide les arguments du programme.
  *
  * @param argc Le nombre d'arguments du programme
+ * @param argv Les arguments du programme
  */
-void valider_arguments_main(const int argc) {
-   if (argc > 2) {
-      fprintf(stderr, "Erreur : Le nombre d'arguments (excluant le nom de l'exécutable ne doit pas dépasser 2\n");
+void valider_arguments_main(const int argc, const char *argv[]) {
+   if (!arguments_sont_valides(argc, argv)) {
+      fprintf(stderr, "Erreur : Erreur d'arguments\n");
       exit(ERROR_INVALID_ARGUMENTS);
    }
 }
@@ -877,11 +897,15 @@ void valider_fichier_ouverture(const FILE *fichier) {
  * Enregistre les statistiques dans le fichier statistiques.txt.
  * 
  * @param statistiques La struct qui représente les statistiques
+ * @param argc Le nombre d'arguments du programme
+ * @param argv Les arguments du programme
 */
-void enregistrer_stats(statistiques_t *statistiques) {
+void enregistrer_stats(statistiques_t *statistiques, int argc, const char *argv[]) {
+   if (argc != 4)
+      return;
    char *chaine = obtenir_chaine_stats(statistiques);
    chaine[strlen(chaine) - 1] = '\0'; // Pour retirer le saut de ligne
-   FILE *fichier = fopen("statistiques.txt", "w");
+   FILE *fichier = fopen(argv[argc - 1], "w");
    valider_fichier_ouverture(fichier);
    fprintf(fichier, "%s", chaine);
    fclose(fichier);
@@ -901,16 +925,16 @@ void liberer_statistiques(statistiques_t *statistiques) {
  * @return 0
  */
 int main(const int argc, const char *argv[]) {
-   valider_arguments_main(argc);
+   valider_arguments_main(argc, argv);
    pile_packets *pile = malloc_avec_gestion_erreurs(sizeof(pile_packets));
    statistiques_t *statistiques = obtenir_statistiques();
    remplir_packets_lus(argc, argv, pile, statistiques);
    json_t *root = json_object();
    remplir_root_json_obj(root, pile, statistiques);
-   remplir_statistiques_manquantes(statistiques, root);
+   remplir_statistiques_manquantes(statistiques, root, argc);
    montrer_resultat(root);
    json_decref(root);
-   enregistrer_stats(statistiques);
+   enregistrer_stats(statistiques, argc, argv);
    liberer_statistiques(statistiques);
    return SUCCESS;
 }
