@@ -147,6 +147,7 @@ void ajouter_data_un_message(json_t *message) {
    json_t *packets = json_object_get(message, "packets");
    char *data_message = obtenir_data_un_message(packets);
    json_object_set(message, "data", json_string(data_message));
+   free(data_message);
 }
 
 /**
@@ -269,6 +270,7 @@ void *malloc_avec_gestion_erreurs(size_t size) {
 char *obtenir_nouvelle_data_packet(json_t *packet, int vraie_taille_packet) {
    const char *data_packet = json_string_value(json_object_get(packet, "data"));
    char *nouvelle_data_packet = malloc_avec_gestion_erreurs(256);
+   nouvelle_data_packet[0] = '\0';
    strcpy(nouvelle_data_packet, data_packet);
    nouvelle_data_packet[vraie_taille_packet] = '\0';
    
@@ -327,7 +329,9 @@ void gerer_chevauchements_pour_un_message(json_t *packets, statistiques_t *stati
       packet = json_array_get(packets, i);
       packet_suivant = json_array_get(packets, i + 1);
       int vraie_taille_packet = obtenir_vraie_taille_packet(packet, packet_suivant, statistiques, chevauchement);
-      json_object_set(packet, "data", json_string(obtenir_nouvelle_data_packet(packet, vraie_taille_packet)));
+      char *nouvelle_data_packet = obtenir_nouvelle_data_packet(packet, vraie_taille_packet);
+      json_object_set(packet, "data", json_string(nouvelle_data_packet));
+      free(nouvelle_data_packet);
       json_object_set(packet, "size", json_integer(vraie_taille_packet));
    }
 }
@@ -598,6 +602,8 @@ void remplir_root_json_obj(json_t *root, pile_packets *pile, statistiques_t *sta
       packet = pop_chainon_de_pile_de_packets(pile);
       ajouter_packet_a_root_json_obj(root, messages, &packet);
    }
+   supprimer_pile_de_packets(pile);
+   free(pile);
    gerer_packets(messages, statistiques);
    ajouter_size_et_data_tous_les_messages(messages);
 }
@@ -774,6 +780,12 @@ char *obtenir_chaine_vide(size_t taille) {
    return chaine;
 }
 
+void strcat_avec_free_2e_chaine(char *chaine_1, char* msg, int nb) {
+   char *chaine_2 = obtenir_ligne_msg_nb(msg, nb);
+   strcat(chaine_1, chaine_2);
+   free(chaine_2);
+}
+
 /**
  * Retourne la chaîne qui indique l'ID du message qui a le plus de packets et le nombre de packets du message.
  * 
@@ -782,10 +794,10 @@ char *obtenir_chaine_vide(size_t taille) {
 */
 char *obtenir_ligne_messsage_avec_le_plus_de_packets(statistiques_t *statistiques) {
    char *ligne = obtenir_chaine_vide(59);
-   strcat(ligne, obtenir_ligne_msg_nb("Message avec le plus de paquets: ID ",
-      statistiques->messsage_avec_le_plus_de_packets->ID));
+   strcat_avec_free_2e_chaine(ligne, "Message avec le plus de paquets: ID ",
+                              statistiques->messsage_avec_le_plus_de_packets->ID);
    ligne[strlen(ligne) - 1] = '\0'; // Pour retirer le saut de ligne
-   strcat(ligne, obtenir_ligne_msg_nb(" (", statistiques->messsage_avec_le_plus_de_packets->nb_packets));
+   strcat_avec_free_2e_chaine(ligne, " (", statistiques->messsage_avec_le_plus_de_packets->nb_packets);
    ligne[strlen(ligne) - 1] = '\0'; // Pour retirer le saut de ligne
    strcat(ligne, " paquets)\n");
    return ligne;
@@ -801,9 +813,9 @@ char *obtenir_ligne_messsage_avec_le_plus_de_packets(statistiques_t *statistique
 char *obtenir_ligne_message_avec_chevauchement(chevauchement_t *chevauchement) {
    char *ligne = malloc(44);
    ligne[0] = '\0';
-   strcat(ligne, obtenir_ligne_msg_nb("  - Message ID ", chevauchement->ID_message));
+   strcat_avec_free_2e_chaine(ligne, "  - Message ID ", chevauchement->ID_message);
    ligne[strlen(ligne) - 1] = '\0'; // Pour retirer le saut de ligne
-   strcat(ligne, obtenir_ligne_msg_nb(": ", chevauchement->nb_chevauchements));
+   strcat_avec_free_2e_chaine(ligne, ": ", chevauchement->nb_chevauchements);
    ligne[strlen(ligne) - 1] = '\0'; // Pour retirer le saut de ligne
    strcat(ligne, " chevauchements\n");
    return ligne;
@@ -819,11 +831,13 @@ char *obtenir_ligne_message_avec_chevauchement(chevauchement_t *chevauchement) {
 */
 char *obtenir_lignes_messages_avec_chevauchement(statistiques_t *statistiques) {
    chevauchement_t **chevauchements = statistiques->chevauchements;
-   char *chaine = malloc(420);
-   chaine[0] = '\0';
-   strcat(chaine, obtenir_ligne_msg_nb("Messages avec chevauchement: ", statistiques->nb_messages_avec_chevauchement));
-   for (int i = 0; i < sizeof(chevauchements) / sizeof(chevauchements[0]); i++)
-      strcat(chaine, obtenir_ligne_message_avec_chevauchement(chevauchements[i * sizeof(chevauchement_t)]));
+   char *chaine = obtenir_chaine_vide(420);
+   strcat_avec_free_2e_chaine(chaine, "Messages avec chevauchement: ", statistiques->nb_messages_avec_chevauchement);
+   for (int i = 0; i < sizeof(chevauchements) / sizeof(chevauchements[0]); i++) {
+      char *ligne_message_avec_chevauchement = obtenir_ligne_message_avec_chevauchement(chevauchements[i * sizeof(chevauchement_t)]);
+      strcat(chaine, ligne_message_avec_chevauchement);
+      free(ligne_message_avec_chevauchement);
+   }
    return chaine;
 }
 
@@ -835,12 +849,14 @@ char *obtenir_lignes_messages_avec_chevauchement(statistiques_t *statistiques) {
 */
 char *obtenir_chaine_stats(statistiques_t *statistiques) {
    char *chaine = obtenir_chaine_vide(2046);
-   strcat(chaine, obtenir_ligne_msg_nb("=== STATISTIQUES ===\nPaquets reçus: ", statistiques->nb_packets_recus));
-   strcat(chaine, obtenir_ligne_msg_nb("Paquets dupliqués: ", statistiques->nb_packets_dupliques));
-   strcat(chaine, obtenir_lignes_messages_avec_chevauchement(statistiques));
-   strcat(chaine, obtenir_ligne_msg_nb("Messages sans chevauchement: ", statistiques->nb_messages - statistiques->nb_messages_avec_chevauchement));
+   strcat_avec_free_2e_chaine(chaine, "=== STATISTIQUES ===\nPaquets reçus: ", statistiques->nb_packets_recus);
+   strcat_avec_free_2e_chaine(chaine, "Paquets dupliqués: ", statistiques->nb_packets_dupliques);
+   char *lignes_messages_avec_chevauchement = obtenir_lignes_messages_avec_chevauchement(statistiques);
+   strcat(chaine, lignes_messages_avec_chevauchement);
+   free(lignes_messages_avec_chevauchement);
+   strcat_avec_free_2e_chaine(chaine, "Messages sans chevauchement: ", statistiques->nb_messages - statistiques->nb_messages_avec_chevauchement);
    strcat(chaine, obtenir_ligne_messsage_avec_le_plus_de_packets(statistiques));
-   strcat(chaine, obtenir_ligne_msg_nb("Messages totaux: ", statistiques->nb_messages));
+   strcat_avec_free_2e_chaine(chaine, "Messages totaux: ", statistiques->nb_messages);
    return chaine;
 }
 
@@ -870,6 +886,11 @@ void enregistrer_stats(statistiques_t *statistiques) {
    fclose(fichier);
 }
 
+void liberer_statistiques(statistiques_t *statistiques) {
+   free(statistiques->messsage_avec_le_plus_de_packets);
+   free(statistiques);
+}
+
 /**
  * Fonction principale du programme
  *
@@ -886,11 +907,9 @@ int main(const int argc, const char *argv[]) {
    remplir_root_json_obj(root, pile, statistiques);
    remplir_statistiques_manquantes(statistiques, root);
    montrer_resultat(root);
-   enregistrer_stats(statistiques);
    json_decref(root);
-   supprimer_pile_de_packets(pile);
-   free(pile);
-
+   enregistrer_stats(statistiques);
+   liberer_statistiques(statistiques);
    return SUCCESS;
 }
 
