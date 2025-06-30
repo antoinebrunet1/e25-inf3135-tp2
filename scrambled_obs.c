@@ -92,6 +92,24 @@ int obtenir_indice_messsage_avec_le_plus_de_packets(json_t *messages) {
 }
 
 /**
+ * Crée un pointeur avec malloc avec la taille spécifiée et gère l'erreur avec un message sur la sortie d'erreur
+ * standard et un code de sortie s'il n'y a plus d'espace mémoire.
+ *
+ * @param size Le nombre d'octets à réserver
+ * @return Le pointeur créé
+ */
+void *malloc_avec_gestion_erreurs(size_t size) {
+   void *resultat = malloc(size);
+
+   if (resultat == NULL) {
+      fprintf(stderr, "Erreur : Échec d'allocation mémoire\n");
+      exit(ERROR_MEMORY_ALLOCATION);
+   }
+
+   return resultat;
+}
+
+/**
  * Retourne la valeur du champ messsage_avec_le_plus_de_packets de la struct qui représente les statistiques.
  * 
  * @param messages Le JSON array des messages
@@ -101,7 +119,7 @@ messsage_avec_le_plus_de_packets_t *obtenir_messsage_avec_le_plus_de_packets(jso
    int indice = obtenir_indice_messsage_avec_le_plus_de_packets(messages);
    json_t *message = json_array_get(messages, indice);
    messsage_avec_le_plus_de_packets_t *messsage_avec_le_plus_de_packets =
-      malloc(sizeof(messsage_avec_le_plus_de_packets_t));
+      malloc_avec_gestion_erreurs(sizeof(messsage_avec_le_plus_de_packets_t));
    messsage_avec_le_plus_de_packets->ID = (int) json_integer_value(json_object_get(message, "ID"));
    messsage_avec_le_plus_de_packets->nb_packets = json_array_size(json_object_get(message, "packets"));
    
@@ -128,7 +146,7 @@ void remplir_statistiques_manquantes(statistiques_t *statistiques, json_t *root)
  * @return La data totale du message
 */
 char *obtenir_data_un_message(json_t *packets) {
-   char *data_packet, *data_message = malloc(256);
+   char *data_packet, *data_message = malloc_avec_gestion_erreurs(256);
    data_message[0] = '\0';
    for (int i = 0; i < json_array_size(packets); i++) {
       json_t *packet = json_array_get(packets, i);
@@ -240,24 +258,6 @@ void enregistrer_resultat_dans_fichier(json_t *root) {
 void montrer_resultat(json_t *root) {
    enregistrer_resultat_dans_fichier(root);
    montrer_resultat_sur_stdout(root);
-}
-
-/**
- * Crée un pointeur avec malloc avec la taille spécifiée et gère l'erreur avec un message sur la sortie d'erreur
- * standard et un code de sortie s'il n'y a plus d'espace mémoire.
- *
- * @param size Le nombre d'octets à réserver
- * @return Le pointeur créé
- */
-void *malloc_avec_gestion_erreurs(size_t size) {
-   void *resultat = malloc(size);
-
-   if (resultat == NULL) {
-      fprintf(stderr, "Erreur : Échec d'allocation mémoire\n");
-      exit(ERROR_MEMORY_ALLOCATION);
-   }
-
-   return resultat;
 }
 
 /**
@@ -742,8 +742,8 @@ void valider_arguments_main(const int argc) {
  * @return La struct intialisée qui représente les statistiques
 */
 statistiques_t *obtenir_statistiques(void) {
-   statistiques_t *statistiques = malloc(sizeof(statistiques_t));
-   statistiques->chevauchements = malloc(100 * sizeof(chevauchement_t*));
+   statistiques_t *statistiques = malloc_avec_gestion_erreurs(sizeof(statistiques_t));
+   statistiques->chevauchements = malloc_avec_gestion_erreurs(100 * sizeof(chevauchement_t*));
    statistiques->nb_packets_recus = 0;
    statistiques->nb_packets_dupliques = 0;
    statistiques->nb_messages_avec_chevauchement = 0;
@@ -759,7 +759,7 @@ statistiques_t *obtenir_statistiques(void) {
  * @return Le résultat de la concaténation
 */
 char *obtenir_ligne_msg_nb(char* msg, int nb) {
-   char *ligne = malloc(strlen(msg) + 8);
+   char *ligne = malloc_avec_gestion_erreurs(strlen(msg) + 8);
    ligne[0] = '\0';
    strcat(ligne, msg);
    char chaine_nb[7];
@@ -776,7 +776,7 @@ char *obtenir_ligne_msg_nb(char* msg, int nb) {
  * @return Une chaîne vide de la taille donnée (incluant le \0)
 */
 char *obtenir_chaine_vide(size_t taille) {
-   char *chaine = malloc(taille);
+   char *chaine = malloc_avec_gestion_erreurs(taille);
    chaine[0] = '\0';
    return chaine;
 }
@@ -812,7 +812,7 @@ char *obtenir_ligne_messsage_avec_le_plus_de_packets(statistiques_t *statistique
  * @return La chaîne qui indique combien de chevauchements il y a un pour le message
 */
 char *obtenir_ligne_message_avec_chevauchement(chevauchement_t *chevauchement) {
-   char *ligne = malloc(44);
+   char *ligne = malloc_avec_gestion_erreurs(44);
    ligne[0] = '\0';
    strcat_avec_free_2e_chaine(ligne, "  - Message ID ", chevauchement->ID_message);
    ligne[strlen(ligne) - 1] = '\0'; // Pour retirer le saut de ligne
