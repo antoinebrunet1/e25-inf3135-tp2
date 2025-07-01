@@ -65,6 +65,78 @@ typedef struct {
 */
 
 /**
+ * Effectue un swap de deux objets JSON de messages du tri QuickSort sur les messages selon l'ID.
+ * 
+ * @param messages Le JSON array des messages
+ * @param indice_1 L'indice du premier objet JSON de message
+ * @param indice_2 L'indice du deuxième objet JSON de message
+*/
+void swap_messages(json_t *messages, size_t indice_1, size_t indice_2) {
+   json_t *message_1 = json_array_get(messages, indice_1);
+   json_t *message_2 = json_array_get(messages, indice_2);
+   json_array_remove(messages, indice_1);
+   json_array_remove(messages, indice_1);
+   json_array_insert(messages, indice_1, message_2);
+   json_array_insert(messages, indice_2, message_1);
+}
+
+/**
+ * Retourne l'ID d'un objet JSON d'un message à un indice donné.
+ * 
+ * @param messages Le JSON array des messages
+ * @param indice L'indice
+ * @return L'ID
+*/
+int obtenir_id(json_t *messages, size_t indice) {
+   json_t *message = json_array_get(messages, indice);
+   
+   return (int) json_integer_value(json_object_get(message, "ID"));
+}
+
+/**
+ * Effectue une partition du tri QuickSort sur les messages selon l'ID.
+ * 
+ * @param messages Le JSON array des messages
+ * @param low L'indice de gauche de QuickSort
+ * @param high L'indice de droite de QuickSort
+ * @return L'indice de partition
+*/
+size_t partionner_pour_messages(json_t *messages, size_t low, size_t high) {
+   size_t i = low, j = high;
+   while (i < j) {
+      while (obtenir_id(messages, i) <= obtenir_id(messages, low) && i <= high - 1) i++;
+      while (obtenir_id(messages, j) > obtenir_id(messages, low) && j >= low + 1) j--;
+      if (i < j) swap_messages(messages, i, j);
+   }
+   swap_messages(messages, low, j);
+   return j;
+}
+
+/**
+ * Effectue un tri QuickSort sur les messages selon l'ID.
+ * 
+ * @param messages Le JSON array des messages
+ * @param low L'indice de gauche de QuickSort
+ * @param high L'indice de droite de QuickSort
+*/
+void quick_sort_messages(json_t *messages, size_t low, size_t high) {
+   if (low < high) {
+      int indicePartionne = partionner_pour_messages(messages, low, high);
+      quick_sort_messages(messages, low, indicePartionne - 1);
+      quick_sort_messages(messages, indicePartionne + 1, high);
+   }
+}
+
+/**
+ * Met les messages dans le bon ordre dans l'objet JSON root.
+ * 
+ * @param messages Le JSON array des messages
+*/
+void mettre_messages_en_ordre_croissant_de_id(json_t *messages) {
+   quick_sort_messages(messages, 0, json_array_size(messages) - 1);
+}
+
+/**
  * Retourne le nombre de packets dans le message à un indice donné.
  * 
  * @param messages Le JSON array des messages
@@ -590,6 +662,7 @@ void gerer_packets(json_t *messages, statistiques_t *statistiques) {
    mettre_packets_dans_bon_ordre(messages);
    supprimer_packets_en_double_pour_tous_les_messages(messages, statistiques);
    gerer_chevauchements_pour_tous_les_messages(messages, statistiques);
+   mettre_messages_en_ordre_croissant_de_id(messages);
 }
 
 /**
