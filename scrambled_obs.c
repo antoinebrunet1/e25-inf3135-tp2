@@ -25,7 +25,8 @@ typedef enum {
    ERROR_DUPLICATE_PACKET = 5,     // Paquet en doublon détecté (même ID + seq)
    ERROR_INVALID_ARGUMENTS = 6,
    ERROR_JSON_FILE_DUMB = 7,
-   ERROR_FILE_OPENING = 8
+   ERROR_FILE_OPENING = 8,
+   ERROR_JSON_FILE_LOADING = 9
 } ReturnCode;
 
 typedef struct {
@@ -939,10 +940,118 @@ int main(const int argc, const char *argv[]) {
    return SUCCESS;
 }
 
+/**
+ * Retourne une copie de la chaîne donnée.
+ * 
+ * @param data La chaîne à copier
+ * @return La chaîne copiée
+*/
+char *obtenir_copie_de_data(const char *data) {
+   char *copie = malloc(strlen(data));
+   strcpy(copie, data);
+   return copie;
+}
+
+/**
+ * Retourn la version struct du JSON array de packets donné.
+ * 
+ * @param prochain_packet_json Le JSON array de packets
+ * @return La version struct du JSON array de packets
+*/
+Packet obtenir_prochain(json_t *prochain_packet_json) {
+   Packet prochain;
+   prochain.ID = (int) json_integer_value(json_object_get(prochain_packet_json, "ID"));
+   prochain.seq = (int) json_integer_value(json_object_get(prochain_packet_json, "seq"));
+   prochain.term = json_string_value(json_object_get(prochain_packet_json, "term"))[0];
+   prochain.size = (int) json_integer_value(json_object_get(prochain_packet_json, "size"));
+   prochain.offset = (int) json_integer_value(json_object_get(prochain_packet_json, "offset"));
+   prochain.data = obtenir_copie_de_data(json_string_value(json_object_get(prochain_packet_json, "data")));
+   return prochain;
+}
+
+/**
+ * Retourne l'indice de la struct de packet donnée dans le JSON array de packets donné.
+ * 
+ * @param p La struct de packet
+ * @param packets Le JSON array de packets
+ * @return L'indice de la struct de packet dans le JSON array de packets
+*/
+int obtenir_indice_packet_dans_message_json(Packet* p, json_t *packets) {
+   json_t *packet_courant;
+   for (int i = 0; i < json_array_size(packets); i++) {
+      packet_courant = json_array_get(packets, i);
+      if ((int) json_integer_value(json_object_get(packet_courant, "seq")) == p->seq)
+         return i;
+   }
+   fprintf(stderr, "%s\n", "Erreur : Le packet n'existe pas dans la base de données");
+   exit(ERROR_INVALID_PACKET);
+}
+
+/**
+ * Retourne l'objet JSON associé à la struct de packet donnée dans l'objet JSON root donné.
+ * 
+ * @param p La struct de packet
+ * @param root L'objet JSON root
+ * @return L'objet JSON associé à la struct de packet dans l'objet JSON root
+*/
+json_t *obtenir_message_json_du_packet(Packet* p, json_t *root) {
+   int id_packet= p->ID;
+   json_t *messages = json_object_get(root, "messages");
+   for (int i = 0; i < json_array_size(messages); i++) {
+      if ((int) json_integer_value(json_object_get(json_array_get(messages, i), "ID")) == id_packet)
+         return json_array_get(messages, i);
+   }
+   fprintf(stderr, "%s\n", "Erreur : Le paquet n'appartient à aucun message");
+   exit(ERROR_INVALID_PACKET);
+}
+
+/**
+ * Retourne l'objet JSON root contenu dans la base de données (json.db).
+ * 
+ * @return L'objet JSON root contenu dans la base de données (json.db)
+*/
+json_t *obtenir_root_de_db(void) {
+   json_t *root;
+   json_error_t erreur;
+   root = json_load_file("db.json", JSON_INDENT(2), &erreur);
+   if (!root) {
+      fprintf(stderr, "%s\n", erreur.text);
+      exit(ERROR_JSON_FILE_LOADING);
+   }
+   return root;
+}
+
 /*
 #####################################################################
 ||                                                                 ||
 ||Fin des déclarations et implémentations des fonctions auxiliaires||
 ||                                                                 ||
 #####################################################################
+*/
+
+/*
+#####################################################
+||                                                 ||
+||Début des implémentations des fonctions publiques||
+||                                                 ||
+#####################################################
+*/
+
+int get_packet(Packet* p) {
+   json_t *root = obtenir_root_de_db();
+   json_t *message = obtenir_message_json_du_packet(p, root);
+   json_t *packets = json_object_get(message, "packets");
+   int indice_packet = obtenir_indice_packet_dans_message_json(p, packets);
+   if (indice_packet == json_array_size(packets))
+      return 0;
+   *p = obtenir_prochain(json_array_get(packets, indice_packet));
+   return 1;
+}
+
+/*
+###################################################
+||                                               ||
+||Fin des implémentations des fonctions publiques||
+||                                               ||
+###################################################
 */
