@@ -12,12 +12,14 @@
 ####################################
 */
 
+typedef struct Packet Packet;
+
 struct chainon_pile_packets {
    Packet *packet;
    struct chainon_pile_packets *suivant;
 };
 
-typedef struct {
+typedef struct pile_packets {
    struct chainon_pile_packets* premier;
    unsigned int taille;
 } pile_packets;

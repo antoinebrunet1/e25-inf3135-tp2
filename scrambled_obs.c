@@ -26,7 +26,8 @@ typedef enum {
    ERROR_INVALID_ARGUMENTS = 6,
    ERROR_JSON_FILE_DUMB = 7,
    ERROR_FILE_OPENING = 8,
-   ERROR_JSON_FILE_LOADING = 9
+   ERROR_JSON_FILE_LOADING = 9,
+   ERROR_MSG_WITH_ID_NOT_FOUND = 10
 } ReturnCode;
 
 typedef struct {
@@ -63,6 +64,78 @@ typedef struct {
 ||                                                                   ||
 #######################################################################
 */
+
+/**
+ * Effectue un swap de deux objets JSON de messages du tri QuickSort sur les messages selon l'ID.
+ * 
+ * @param messages Le JSON array des messages
+ * @param indice_1 L'indice du premier objet JSON de message
+ * @param indice_2 L'indice du deuxième objet JSON de message
+*/
+void swap_messages(json_t *messages, size_t indice_1, size_t indice_2) {
+   json_t *message_1 = json_array_get(messages, indice_1);
+   json_t *message_2 = json_array_get(messages, indice_2);
+   json_array_remove(messages, indice_1);
+   json_array_remove(messages, indice_1);
+   json_array_insert(messages, indice_1, message_2);
+   json_array_insert(messages, indice_2, message_1);
+}
+
+/**
+ * Retourne l'ID d'un objet JSON d'un message à un indice donné.
+ * 
+ * @param messages Le JSON array des messages
+ * @param indice L'indice
+ * @return L'ID
+*/
+int obtenir_id(json_t *messages, size_t indice) {
+   json_t *message = json_array_get(messages, indice);
+   
+   return (int) json_integer_value(json_object_get(message, "ID"));
+}
+
+/**
+ * Effectue une partition du tri QuickSort sur les messages selon l'ID.
+ * 
+ * @param messages Le JSON array des messages
+ * @param low L'indice de gauche de QuickSort
+ * @param high L'indice de droite de QuickSort
+ * @return L'indice de partition
+*/
+size_t partionner_pour_messages(json_t *messages, size_t low, size_t high) {
+   size_t i = low, j = high;
+   while (i < j) {
+      while (obtenir_id(messages, i) <= obtenir_id(messages, low) && i <= high - 1) i++;
+      while (obtenir_id(messages, j) > obtenir_id(messages, low) && j >= low + 1) j--;
+      if (i < j) swap_messages(messages, i, j);
+   }
+   swap_messages(messages, low, j);
+   return j;
+}
+
+/**
+ * Effectue un tri QuickSort sur les messages selon l'ID.
+ * 
+ * @param messages Le JSON array des messages
+ * @param low L'indice de gauche de QuickSort
+ * @param high L'indice de droite de QuickSort
+*/
+void quick_sort_messages(json_t *messages, size_t low, size_t high) {
+   if (low < high) {
+      int indicePartionne = partionner_pour_messages(messages, low, high);
+      quick_sort_messages(messages, low, indicePartionne - 1);
+      quick_sort_messages(messages, indicePartionne + 1, high);
+   }
+}
+
+/**
+ * Met les messages dans le bon ordre dans l'objet JSON root.
+ * 
+ * @param messages Le JSON array des messages
+*/
+void mettre_messages_en_ordre_croissant_de_id(json_t *messages) {
+   quick_sort_messages(messages, 0, json_array_size(messages) - 1);
+}
 
 /**
  * Retourne le nombre de packets dans le message à un indice donné.
@@ -590,6 +663,7 @@ void gerer_packets(json_t *messages, statistiques_t *statistiques) {
    mettre_packets_dans_bon_ordre(messages);
    supprimer_packets_en_double_pour_tous_les_messages(messages, statistiques);
    gerer_chevauchements_pour_tous_les_messages(messages, statistiques);
+   mettre_messages_en_ordre_croissant_de_id(messages);
 }
 
 /**
@@ -1021,6 +1095,130 @@ json_t *obtenir_root_de_db(void) {
    return root;
 }
 
+/**
+ * Retourne la vraie taille d'un packet (le minumum entre la taille récupérée et la différence d'offset avec l'offset
+ * suivant).
+ * 
+ * @param packet L'objet JSON de packet
+ * @param packet_suivant L'objet JSON du packet suivant
+ * @return La vraie taille du packet (le minumum entre la taille récupérée et la différence d'offset avec l'offset
+ * suivant)
+*/
+int obtenir_vraie_taille_packet_sans_stats(json_t *packet, json_t *packet_suivant) {
+   int champ_size_packet = (int) json_integer_value(json_object_get(packet, "size"));
+   int offset_packet = (int) json_integer_value(json_object_get(packet, "offset"));
+   int offset_packet_suivant = (int) json_integer_value(json_object_get(packet_suivant, "offset"));
+   int diff_offset = offset_packet_suivant - offset_packet;
+   
+   return (champ_size_packet < diff_offset) ? champ_size_packet : diff_offset;
+}
+
+/**
+ * Gère les chevauchements entre les packets pour un message.
+ * 
+ * @param packets Le JSON array des packets
+*/
+void gerer_chevauchements_pour_un_message_sans_stats(json_t *packets) {
+   json_t *packet, *packet_suivant;
+   for (int i = 0; i < json_array_size(packets) - 1; i++) {
+      packet = json_array_get(packets, i);
+      packet_suivant = json_array_get(packets, i + 1);
+      int vraie_taille_packet = obtenir_vraie_taille_packet_sans_stats(packet, packet_suivant);
+      char *nouvelle_data_packet = obtenir_nouvelle_data_packet(packet, vraie_taille_packet);
+      json_object_set(packet, "data", json_string(nouvelle_data_packet));
+      free(nouvelle_data_packet);
+      json_object_set(packet, "size", json_integer(vraie_taille_packet));
+   }
+}
+
+/**
+ * Retourne true seulement si deux packets données sont des doublons.
+ * 
+ * @param packet_1 Le premier objet JSON de packet
+ * @param packet_2 Le deuxième objet JSON de packet
+ * @return true seulement si les deux packets sont des doublons
+*/
+bool packets_sont_doublons_sans_stats(json_t *packet_1, json_t *packet_2) {
+   json_t *id_packet_1 = json_object_get(packet_1, "ID");
+   json_t *id_packet_2 = json_object_get(packet_2, "ID");
+   json_t *seq_packet_1 = json_object_get(packet_1, "seq");
+   json_t *seq_packet_2 = json_object_get(packet_2, "seq");
+   bool packets_sont_doublons = json_equal(id_packet_1, id_packet_2) && json_equal(seq_packet_1, seq_packet_2);
+   return packets_sont_doublons;
+}
+
+/**
+ * Supprime les doublons pour les packets pour un message donné.
+ * 
+ * @param packets Le JSON array des packets
+*/
+void supprimer_packets_en_double_pour_un_message_sans_stats(json_t *packets) {
+   json_t *packet_precedent = json_array_get(packets, 0), *packet_courant;
+   for (int i = 1; i < json_array_size(packets); i++) {
+      packet_courant = json_array_get(packets, i);
+      if (packets_sont_doublons_sans_stats(packet_precedent, packet_courant)) json_array_remove(packets, i);
+      else packet_precedent = packet_courant;
+   }
+}
+
+/**
+ * Met les packets d'un object JSON de message dans le bon ordre.
+ * 
+ * @param message Le message
+*/
+void mettre_packets_dans_bon_ordre_pour_un_message(json_t *message) {
+   json_t *packets;
+   packets = json_object_get(message, "packets");
+   quick_sort_packets(packets, 0, json_array_size(packets) - 1);
+}
+
+/**
+ * Retourne l'objet JSON du message avec l'ID donné
+ * 
+ * @param messages Le JSON array de messages
+ * @param id L'ID
+ * @return L'objet JSON du message
+*/
+json_t *obtenir_message_avec_id(json_t *messages, int id) {
+   for (int i = 0; i < json_array_size(messages); i++) {
+      json_t *message = json_array_get(messages, i);
+      int id_courant = (int) json_integer_value(json_object_get(message, "ID"));
+      if (id_courant == id)
+         return message;
+   }
+   fprintf(stderr, "%s\n", "Erreur : Message avec id non trouvé");
+   exit(ERROR_MSG_WITH_ID_NOT_FOUND);
+}
+
+/**
+ * Ajoute les packets d'une pile donnée au JSON array de messages donné qui est dans l'objet JSON root donné.
+ * 
+ * @param pile La pile
+ * @param messages Le JSON array de messages
+ * @param root L'objet JSON root
+*/
+void ajouter_packets_a_root_json_obj(pile_packets *pile, json_t *messages, json_t *root) {
+   Packet packet;
+   while (!pile_de_packets_est_vide(pile)) {
+      packet = pop_chainon_de_pile_de_packets(pile);
+      ajouter_packet_a_root_json_obj(root, messages, &packet);
+   }
+}
+
+/**
+ * S'occupe de mettre les packets dans le bon ordre, de supprimer les packets en double et de gérer les chevauchements
+ * de packets
+ * 
+ * @param messages Le JSON array de messages
+ * @param message La struct qui représente un message
+*/
+void gerer_packets_sans_stats(json_t *messages, json_t *message) {
+   mettre_packets_dans_bon_ordre_pour_un_message(message);
+   supprimer_packets_en_double_pour_un_message_sans_stats(message);
+   gerer_chevauchements_pour_un_message_sans_stats(messages);
+   mettre_messages_en_ordre_croissant_de_id(messages);
+}
+
 /*
 #####################################################################
 ||                                                                 ||
@@ -1046,6 +1244,17 @@ int get_packet(Packet* p) {
       return 0;
    *p = obtenir_prochain(json_array_get(packets, indice_packet));
    return 1;
+}
+
+int message_commit(const Message* m) {
+   json_t *root = obtenir_root_de_db();
+   json_t *messages = json_object_get(root, "messages");
+   ajouter_packets_a_root_json_obj(m->packets, messages, root);
+   json_t *message = obtenir_message_avec_id(messages, m->ID);
+   gerer_packets_sans_stats(messages, message);
+   ajouter_size_et_data_un_message(message);
+   enregistrer_resultat_dans_fichier(root);
+   json_decref(root);
 }
 
 /*
