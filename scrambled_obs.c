@@ -402,11 +402,11 @@ int obtenir_vraie_taille_packet(json_t *packet, json_t *packet_suivant, statisti
 */
 void gerer_chevauchements_pour_un_message(json_t *packets, statistiques_t *statistiques, chevauchement_t *chevauchement) {
    for (int i = 0; i < json_array_size(packets) - 1; i++) {
-      json_t *packet = json_array_get(packets, i);
-      json_t *packet_suivant = json_array_get(packets, i + 1);
+      json_t *packet = json_array_get(packets, i), *packet_suivant = json_array_get(packets, i + 1);
       int vraie_taille_packet = obtenir_vraie_taille_packet(packet, packet_suivant, statistiques, chevauchement);
-      json_object_set(packet, "data", json_string(obtenir_nouvelle_data_packet(packet, vraie_taille_packet)));
-      free(obtenir_nouvelle_data_packet(packet, vraie_taille_packet));
+      char *nouvelle_data_packet = obtenir_nouvelle_data_packet(packet, vraie_taille_packet);
+      json_object_set(packet, "data", json_string(nouvelle_data_packet));
+      free(nouvelle_data_packet);
       json_object_set(packet, "size", json_integer(vraie_taille_packet));
    }
 }
