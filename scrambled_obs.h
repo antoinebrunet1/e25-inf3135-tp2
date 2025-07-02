@@ -6,7 +6,7 @@
  */
 #ifndef SCRAMBLED_OBS_H
 #define SCRAMBLED_OBS_H
-
+#include "pile_packets.h"
 #include <stddef.h>
 
 /*
@@ -17,7 +17,9 @@
 ####################################
 */
 
-typedef struct {
+typedef struct pile_packets pile_packets;
+
+typedef struct Packet {
    int     ID;      // Identifiant du message parent
    int     seq;     // Numéro de séquence dans le message
    char    term;    // Indicateur de terminaison (1=dernier paquet)
@@ -27,10 +29,10 @@ typedef struct {
 } Packet;
 
 typedef struct {
-   int          ID;       // Identifiant unique du message
-   size_t       size;     // Taille totale des données reconstituées
-   char        *data;     // Données complètes reconstituées (allouées dynamiquement)
-   Packet      *packets;  // Pointeur vers les paquets
+   int           ID;       // Identifiant unique du message
+   size_t        size;     // Taille totale des données reconstituées
+   char         *data;     // Données complètes reconstituées (allouées dynamiquement)
+   pile_packets *packets;  // Pointeur vers les paquets
 } Message;
 
 /*
