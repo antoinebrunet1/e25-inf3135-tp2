@@ -653,8 +653,8 @@ void ajouter_packet_a_root_json_obj(json_t *root, json_t *messages, Packet *pack
 }
 
 /**
- * S'occupe de mettre les packets dans le bon ordre, de supprimer les packets en double et de gérer les chevauchements
- * de packets
+ * S'occupe de mettre les packets dans le bon ordre, de supprimer les packets en double, de gérer les chevauchements de
+ * packets et de mettre les messages en ordre croissant d'ID.
  * 
  * @param messages Le JSON array de messages
  * @param statistiques La struct qui représente les statistiques
@@ -1206,8 +1206,8 @@ void ajouter_packets_a_root_json_obj(pile_packets *pile, json_t *messages, json_
 }
 
 /**
- * S'occupe de mettre les packets dans le bon ordre, de supprimer les packets en double et de gérer les chevauchements
- * de packets
+ * S'occupe de mettre les packets dans le bon ordre, de supprimer les packets en double, de gérer les chevauchements de
+ * packets et de mettre les messages en ordre croissant d'ID.
  * 
  * @param messages Le JSON array de messages
  * @param message La struct qui représente un message
