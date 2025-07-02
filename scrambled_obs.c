@@ -1293,13 +1293,13 @@ int get_packet(Packet* p) {
 
 int message_commit(const Message* m) {
    json_t *root = obtenir_root_de_db();
-   json_t *messages = json_object_get(root, "messages");
-   ajouter_packets_a_root_json_obj(m->packets, messages, root);
-   json_t *message = obtenir_message_avec_id(messages, m->ID);
-   gerer_packets_sans_stats(messages, message);
+   ajouter_packets_a_root_json_obj(m->packets, json_object_get(root, "messages"), root);
+   json_t *message = obtenir_message_avec_id(json_object_get(root, "messages"), m->ID);
+   gerer_packets_sans_stats(json_object_get(root, "messages"), message);
    ajouter_size_et_data_un_message(message);
    enregistrer_resultat_dans_fichier(root);
    json_decref(root);
+   return 1;
 }
 
 int message_verify(const Message* m) {
