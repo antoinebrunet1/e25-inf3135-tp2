@@ -621,13 +621,13 @@ int obtenir_indice_message_json_arr(json_t *messages, Packet *packet) {
  * @param packet_json_obj L'objet JSON
  * @param packet Le packet
 */
-void remplir_packet_json_obj(json_t *packet_json_obj, Packet *packet) {
-   json_object_set_new(packet_json_obj, "ID", json_integer(packet->ID));
-   json_object_set_new(packet_json_obj, "seq", json_integer(packet->seq));
-   json_object_set_new(packet_json_obj, "term", json_integer(packet->term));
-   json_object_set_new(packet_json_obj, "size", json_integer(packet->size));
-   json_object_set_new(packet_json_obj, "offset", json_integer(packet->offset));
-   json_object_set_new(packet_json_obj, "data", json_string(packet->data));
+void remplir_packet_json_obj(json_t *packet_json_obj, Packet packet) {
+   json_object_set_new(packet_json_obj, "ID", json_integer(packet.ID));
+   json_object_set_new(packet_json_obj, "seq", json_integer(packet.seq));
+   json_object_set_new(packet_json_obj, "term", json_integer(packet.term));
+   json_object_set_new(packet_json_obj, "size", json_integer(packet.size));
+   json_object_set_new(packet_json_obj, "offset", json_integer(packet.offset));
+   json_object_set_new(packet_json_obj, "data", json_string(packet.data));
 }
 
 /**
@@ -637,12 +637,12 @@ void remplir_packet_json_obj(json_t *packet_json_obj, Packet *packet) {
  * @param messages Le JSON array des messages
  * @param packet Le packet
 */
-void ajouter_packet_a_root_json_obj(json_t *root, json_t *messages, Packet *packet) {
-   int indice_message_json_arr = obtenir_indice_message_json_arr(messages, packet);
+void ajouter_packet_a_root_json_obj(json_t *root, json_t *messages, Packet packet) {
+   int indice_message_json_arr = obtenir_indice_message_json_arr(messages, &packet);
    json_t *packet_json_obj = json_object();
    remplir_packet_json_obj(packet_json_obj, packet);
    if (indice_message_json_arr == -1) {
-      ajouter_packet_a_root_json_obj_message_absent(messages, packet, packet_json_obj);
+      ajouter_packet_a_root_json_obj_message_absent(messages, &packet, packet_json_obj);
    } else {
       ajouter_packet_a_root_json_obj_message_present(messages, indice_message_json_arr, packet_json_obj);
    }
@@ -673,7 +673,7 @@ void remplir_root_json_obj(json_t *root, pile_packets *pile, statistiques_t *sta
    json_t *messages = json_array();
    json_object_set_new(root, "messages", messages);
    while (!pile_de_packets_est_vide(pile))
-      ajouter_packet_a_root_json_obj(root, messages, &pop_chainon_de_pile_de_packets(pile));
+      ajouter_packet_a_root_json_obj(root, messages, pop_chainon_de_pile_de_packets(pile));
    supprimer_pile_de_packets(pile);
    free(pile);
    gerer_packets(messages, statistiques);
@@ -1190,7 +1190,7 @@ void ajouter_packets_a_root_json_obj(pile_packets *pile, json_t *messages, json_
    Packet packet;
    while (!pile_de_packets_est_vide(pile)) {
       packet = pop_chainon_de_pile_de_packets(pile);
-      ajouter_packet_a_root_json_obj(root, messages, &packet);
+      ajouter_packet_a_root_json_obj(root, messages, packet);
    }
 }
 
@@ -1247,7 +1247,7 @@ json_t *obtenir_message_json_sans_data_et_size(const Message *m) {
    json_object_set(message_json, "packets", packets_json);
    while (!pile_de_packets_est_vide(m->packets)) {
       json_t *packet_json_obj = json_object();
-      remplir_packet_json_obj(packet_json_obj, &pop_chainon_de_pile_de_packets(m->packets));
+      remplir_packet_json_obj(packet_json_obj, pop_chainon_de_pile_de_packets(m->packets));
    }
    return message_json;
 }
