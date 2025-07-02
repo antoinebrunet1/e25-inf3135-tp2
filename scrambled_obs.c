@@ -1219,6 +1219,51 @@ void gerer_packets_sans_stats(json_t *messages, json_t *message) {
    mettre_messages_en_ordre_croissant_de_id(messages);
 }
 
+/**
+ * Retourne true seulement s'il n'y a pas de doublons dans les packets donnés.
+ * 
+ * @param packets Les packets donnés
+ * @return true seulement s'il n'y a pas de doublons dans les packets donnés
+*/
+bool pas_de_doublons_dans_packets(json_t *packets) {
+   json_t *packet_precedent = json_array_get(packets, 0), *packet_courant;
+   for (int i = 1; i < json_array_size(packets); i++) {
+      packet_courant = json_array_get(packets, i);
+      if (packets_sont_doublons_sans_stats(packet_precedent, packet_courant)) return false;
+   }
+   return true;
+}
+
+/**
+ * Retourne true seulement si les packets donnés sont dans le bon ordre.
+ * 
+ * @param packets Les packets
+ * @return true seulement si les packets donnés sont dans le bon ordre
+*/
+bool packets_dans_le_bon_ordre(json_t *packets) {
+   for (int i = 0; i < json_array_size(packets) - 1; i++)
+      if (obtenir_offset(packets, i) > obtenir_offset(packets, i + 1)) return false;
+   return true;
+}
+
+/**
+ * Retourne le message donné sous forme d'objet JSON sans les champs data et size.
+ * 
+ * @param Le message donné
+ * @return Le message donné sous forme d'objet JSON sans les champs data et size
+*/
+json_t *obtenir_message_json_sans_data_et_size(const Message *m) {
+   json_t *message_json = json_object(), *packets_json = json_array();
+   json_object_set(message_json, "ID", json_integer(m->ID));
+   json_object_set(message_json, "packets", packets_json);
+   while (!pile_de_packets_est_vide(m->packets)) {
+      Packet packet = pop_chainon_de_pile_de_packets(m->packets);
+      json_t *packet_json_obj = json_object();
+      remplir_packet_json_obj(packet_json_obj, &packet);
+   }
+   return message_json;
+}
+
 /*
 #####################################################################
 ||                                                                 ||
@@ -1255,6 +1300,14 @@ int message_commit(const Message* m) {
    ajouter_size_et_data_un_message(message);
    enregistrer_resultat_dans_fichier(root);
    json_decref(root);
+}
+
+int message_verify(const Message* m) {
+   json_t *message = obtenir_message_json_sans_data_et_size(m);
+   json_t *packets = json_object_get(message, "packets");
+   if (!packets_dans_le_bon_ordre(packets) || !pas_de_doublons_dans_packets(packets))
+      return 0;
+   return 1;
 }
 
 /*
