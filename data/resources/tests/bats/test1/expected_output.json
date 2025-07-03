@@ -2,8 +2,6 @@
   "messages": [
     {
       "ID": 1,
-      "size": 11,
-      "data": "Hello World",
       "packets": [
         {
           "ID": 1,
@@ -29,7 +27,9 @@
           "offset": 6,
           "data": "World"
         }
-      ]
+      ],
+      "size": 11,
+      "data": "Hello World"
     }
   ]
 }
