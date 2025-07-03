@@ -2,3 +2,8 @@
     run ./scrambled_obs data/resources/tests/bats/test1/input.txt
     [ "$(cat db.json)" == "$(cat data/resources/tests/bats/test1/expected_output.json)" ]
 }
+
+@test "Test 2 : packets pas en ordre:non, packets doublons:non, chevauchements:non, entremêlement messages:non, nom fichier en arg:non, -S:n" {
+    run ./scrambled_obs < data/resources/tests/bats/test1/input.txt
+    [ "$(cat db.json)" == "$(cat data/resources/tests/bats/test1/expected_output.json)" ]
+}
