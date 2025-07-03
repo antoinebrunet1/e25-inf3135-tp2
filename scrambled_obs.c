@@ -728,7 +728,7 @@ void remplir_attributs_dans_packet(const char* ligne, Packet *packet) {
    char *attributs = obtenir_chaine_attributs(ligne);
    packet->ID = atoi(obtenir_valeur(strtok(attributs, ",")));
    packet->seq = atoi(obtenir_valeur(strtok(NULL, ",")));
-   packet->term = obtenir_valeur(strtok(NULL, ","))[0];
+   packet->term = obtenir_valeur(strtok(NULL, ","))[0] - 48; // 48 = code ASCII de '0'
    packet->size = (size_t) atoi(obtenir_valeur(strtok(NULL, ",")));
    packet->offset = (size_t) atoi(obtenir_valeur(strtok(NULL, ",")));
    remplir_data_dans_packet(obtenir_valeur(strtok(NULL, ",")), packet);
