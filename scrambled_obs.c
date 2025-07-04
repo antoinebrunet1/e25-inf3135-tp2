@@ -654,7 +654,7 @@ void remplir_root_json_obj(json_t *root, pile_packets *pile, statistiques_t *sta
  */
 void remplir_data_dans_packet(const char *data, Packet *packet) {
    // J'utilise 247 au lieu de 256 parce que je sais qu'il n'y aura pas "Packet", au moins un chiffre et ": ".
-   packet->data = malloc_avec_gestion_erreurs(247);
+   packet->data = malloc_avec_gestion_erreurs(strlen(data) + 1);
    strcpy(packet->data, data);
 }
 
@@ -797,7 +797,7 @@ void valider_arguments_main(const int argc, const char *argv[]) {
 */
 statistiques_t *obtenir_statistiques(void) {
    statistiques_t *statistiques = malloc_avec_gestion_erreurs(sizeof(statistiques_t));
-   statistiques->chevauchements = malloc_avec_gestion_erreurs(100 * sizeof(chevauchement_t*));
+   statistiques->chevauchements = malloc_avec_gestion_erreurs(100 * sizeof(chevauchement_t));
    statistiques->nb_packets_recus = 0;
    statistiques->nb_packets_dupliques = 0;
    statistiques->nb_messages_avec_chevauchement = 0;
@@ -830,7 +830,7 @@ char *obtenir_ligne_msg_nb(char* msg, int nb) {
  * @return Une chaîne vide de la taille donnée (incluant le \0)
 */
 char *obtenir_chaine_vide(size_t taille) {
-   char *chaine = malloc_avec_gestion_erreurs(taille);
+   char *chaine = malloc_avec_gestion_erreurs(taille + 1);
    chaine[0] = '\0';
    return chaine;
 }
