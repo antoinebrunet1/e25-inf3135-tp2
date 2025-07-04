@@ -18,3 +18,9 @@
     run ./scrambled_obs data/resources/tests/bats/test4/entree.txt
     [ "$(cat db.json)" == "$(cat data/resources/tests/bats/test1/expected_output.json)" ]
 }
+
+@test "Test 5 : packets pas en ordre:non, packets doublons:oui, chevauchements:non, entremêlement messages:non, nom fichier en arg:oui, -S:oui" {
+    run ./scrambled_obs data/resources/tests/bats/test4/entree.txt -S stats.txt
+    [ "$(cat db.json)" == "$(cat data/resources/tests/bats/test1/expected_output.json)" ]
+    [ "$(cat stats.txt)" == "$(cat data/resources/tests/bats/test5/stats_attendu.txt)" ]
+}
