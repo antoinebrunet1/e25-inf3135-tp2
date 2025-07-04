@@ -365,7 +365,7 @@ char *obtenir_nouvelle_data_packet(json_t *packet, int vraie_taille_packet) {
 */
 void ajouter_stats_nb_avec_chevauchements(int champ_size_packet, int diff_offset, statistiques_t *statistiques,
       chevauchement_t *chevauchement) {
-   if (champ_size_packet >= diff_offset) {
+   if (champ_size_packet != diff_offset) {
       statistiques->nb_messages_avec_chevauchement++;
       chevauchement->nb_chevauchements++;
    }
@@ -390,7 +390,7 @@ int obtenir_vraie_taille_packet(json_t *packet, json_t *packet_suivant, statisti
    int diff_offset = offset_packet_suivant - offset_packet;
    ajouter_stats_nb_avec_chevauchements(champ_size_packet, diff_offset, statistiques, chevauchement);
    
-   return (champ_size_packet < diff_offset) ? champ_size_packet : diff_offset;
+   return (champ_size_packet == diff_offset) ? champ_size_packet : diff_offset;
 }
 
 /**
@@ -1075,7 +1075,7 @@ int obtenir_vraie_taille_packet_sans_stats(json_t *packet, json_t *packet_suivan
    int offset_packet_suivant = (int) json_integer_value(json_object_get(packet_suivant, "offset"));
    int diff_offset = offset_packet_suivant - offset_packet;
    
-   return (champ_size_packet < diff_offset) ? champ_size_packet : diff_offset;
+   return (champ_size_packet == diff_offset) ? champ_size_packet : diff_offset;
 }
 
 /**
