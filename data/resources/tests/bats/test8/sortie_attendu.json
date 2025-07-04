@@ -40,7 +40,7 @@
           "term": 0,
           "size": 8,
           "offset": 0,
-          "data": "Greetings"
+          "data": "Greeting"
         },
         {
           "ID": 2,
@@ -59,8 +59,10 @@
           "data": "Friends"
         }
       ],
-      "size": 28,
-      "data": "Hello WorldGreetings Friends"
+      "size": 16,
+      "data": "Greeting Friends"
     }
-  ]
+  ],
+  "size": 27,
+  "data": "Hello WorldGreeting Friends"
 }

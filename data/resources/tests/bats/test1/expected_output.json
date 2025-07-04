@@ -31,5 +31,7 @@
       "size": 11,
       "data": "Hello World"
     }
-  ]
+  ],
+  "size": 11,
+  "data": "Hello World"
 }
