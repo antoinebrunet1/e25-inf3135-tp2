@@ -240,6 +240,33 @@ void ajouter_size_et_data_un_message(json_t *message) {
    ajouter_data_un_message(message);
 }
 
+void ajouter_data_root(json_t *root, json_t *messages) {
+   json_t *message;
+   int size_root = (int) json_integer_value(json_object_get(root, "size"));
+   char *data_root = malloc_avec_gestion_erreurs(size_root + 1);
+   
+   for (int i = 0; i < json_array_size(messages); i++) {
+      message = json_array_get(messages, i);
+      const char *data_message = json_string_value(json_object_get(message, "data"));
+      strcat(data_root, data_message);
+   }
+   
+   json_object_set(root, "data", json_string(data_root));
+}
+
+void ajouter_size_root(json_t *root, json_t *messages) {
+   json_t *message;
+   int size_root = 0, size_message;
+   
+   for (int i = 0; i < json_array_size(messages); i++) {
+      message = json_array_get(messages, i);
+      size_message = (int) json_integer_value(json_object_get(message, "size"));
+      size_root += size_message;
+   }
+   
+   json_object_set(root, "size", json_integer(size_root));
+}
+
 /**
  * Ajoute les champs size et data à tous les messages.
  * 
@@ -252,6 +279,12 @@ void ajouter_size_et_data_tous_les_messages(json_t *messages) {
       message = json_array_get(messages, i);
       ajouter_size_et_data_un_message(message);
    }
+}
+
+void ajouter_size_et_data(json_t *root, json_t *messages) {
+   ajouter_size_et_data_tous_les_messages(messages);
+   ajouter_size_root(root, messages);
+   ajouter_data_root(root, messages);
 }
 
 /**
@@ -606,7 +639,7 @@ void remplir_root_json_obj(json_t *root, pile_packets *pile, statistiques_t *sta
    supprimer_pile_de_packets(pile);
    free(pile);
    gerer_packets(messages, statistiques);
-   ajouter_size_et_data_tous_les_messages(messages);
+   ajouter_size_et_data(root, messages);
 }
 
 /**
