@@ -68,3 +68,21 @@
     [ "$(cat db.json)" == "$(cat data/resources/tests/bats/test8/sortie_attendu.json)" ]
     [ "$(cat stats.txt)" == "$(cat data/resources/tests/bats/test9/stats_attendu.txt)" ]
 }
+
+@test "Test 14 : Erreur (3 arguments)" {
+    run ./scrambled_obs data/resources/tests/bats/test1/input.txt a
+    [ "${lines[0]}" == "Erreur : Erreur d'arguments" ]
+    [ "$status" -eq 6 ]
+}
+
+@test "Test 15 : Erreur (> 4 arguments)" {
+    run ./scrambled_obs data/resources/tests/bats/test1/input.txt a b c
+    [ "${lines[0]}" == "Erreur : Erreur d'arguments" ]
+    [ "$status" -eq 6 ]
+}
+
+@test "Test 16 : Erreur (4 arguments mais pas -S pour le 3e)" {
+    run ./scrambled_obs data/resources/tests/bats/test1/input.txt a stats.txt
+    [ "${lines[0]}" == "Erreur : Erreur d'arguments" ]
+    [ "$status" -eq 6 ]
+}
