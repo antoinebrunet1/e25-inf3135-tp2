@@ -446,7 +446,10 @@ void supprimer_packets_en_double_pour_un_message(json_t *packets, statistiques_t
    json_t *packet_precedent = json_array_get(packets, 0), *packet_courant;
    for (int i = 1; i < json_array_size(packets); i++) {
       packet_courant = json_array_get(packets, i);
-      if (packets_sont_doublons(packet_precedent, packet_courant, statistiques)) json_array_remove(packets, i);
+      if (packets_sont_doublons(packet_precedent, packet_courant, statistiques)) {
+         json_array_remove(packets, i);
+         i--;
+      }
       else packet_precedent = packet_courant;
    }
 }
@@ -1107,7 +1110,10 @@ void supprimer_packets_en_double_pour_un_message_sans_stats(json_t *packets) {
    json_t *packet_precedent = json_array_get(packets, 0), *packet_courant;
    for (int i = 1; i < json_array_size(packets); i++) {
       packet_courant = json_array_get(packets, i);
-      if (packets_sont_doublons_sans_stats(packet_precedent, packet_courant)) json_array_remove(packets, i);
+      if (packets_sont_doublons_sans_stats(packet_precedent, packet_courant)) {
+         json_array_remove(packets, i);
+         i--;
+      }
       else packet_precedent = packet_courant;
    }
 }
