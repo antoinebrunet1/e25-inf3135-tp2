@@ -65,10 +65,24 @@ typedef struct {
 #######################################################################
 */
 
+/**
+ * Retourne le champ ID d'un message.
+ * 
+ * @param message Le message
+ * @return Le champ ID du message
+*/
 int obtenir_id(json_t *message) {
    return (int) json_integer_value(json_object_get(message, "ID"));
 }
 
+/**
+ * Fonction de compraison pour l'algorithme de tri QuickSort sur des JSON arrays de messages selon leur champ ID
+ * 
+ * @param a Le premier objet JSON de message
+ * @param b Le deuxième objet JSON de message
+ * @return Valeur < 0 si le 1er message doit être placé avant le 2e message, 0 si les messages sont égaux et une valeur
+ * > 0 si le 1er message doit être placé après le 2e message.
+*/
 int comp_pour_qsort_pour_messages(const void *a, const void *b) {
    return (obtenir_id(*(json_t **)a) - obtenir_id(*(json_t **)b));
 }
@@ -240,6 +254,12 @@ void ajouter_size_et_data_un_message(json_t *message) {
    ajouter_data_un_message(message);
 }
 
+/**
+ * Remplit le champ data de root.
+ * 
+ * @param root root
+ * @param messages Les messages
+*/
 void ajouter_data_root(json_t *root, json_t *messages) {
    json_t *message;
    int size_root = (int) json_integer_value(json_object_get(root, "size"));
@@ -255,6 +275,12 @@ void ajouter_data_root(json_t *root, json_t *messages) {
    json_object_set(root, "data", json_string(data_root));
 }
 
+/**
+ * Remplit le champ size de root.
+ * 
+ * @param root root
+ * @param messages Les messages
+*/
 void ajouter_size_root(json_t *root, json_t *messages) {
    json_t *message;
    int size_root = 0, size_message;
@@ -282,6 +308,11 @@ void ajouter_size_et_data_tous_les_messages(json_t *messages) {
    }
 }
 
+/**
+ * Ajoute les champs size et data à tous les messages.
+ * 
+ * @param messages Le JSON array des messages
+*/
 void ajouter_size_et_data(json_t *root, json_t *messages) {
    ajouter_size_et_data_tous_les_messages(messages);
    ajouter_size_root(root, messages);
@@ -496,14 +527,33 @@ int obtenir_offset(json_t *packets, size_t indice) {
    return (int) json_integer_value(json_object_get(packet, "offset"));
 }
 
+/**
+ * Retourne le champ offset d'un packet.
+ * 
+ * @param packet Le packet
+ * @return Le champ offset du packet
+*/
 int obtenir_offset_pour_packet(json_t *packet) {
    return (int) json_integer_value(json_object_get(packet, "offset"));
 }
 
+/**
+ * Fonction de compraison pour l'algorithme de tri QuickSort sur des JSON arrays de packets selon leur champ offset
+ * 
+ * @param a Le premier objet JSON de packet
+ * @param b Le deuxième objet JSON de packet
+ * @return Valeur < 0 si le 1er packet doit être placé avant le 2e packet, 0 si les packets sont égaux et une valeur > 0
+ * si le 1er packet doit être placé après le 2e packet.
+*/
 int comp_pour_qsort_pour_packets(const void *a, const void *b) {
    return (obtenir_offset_pour_packet(*(json_t **)a) - obtenir_offset_pour_packet(*(json_t **)b));
 }
 
+/**
+ * Place les packets d'un message dans le bon ordre selon leur champ offset.
+ * 
+ * @param packets Les packet
+*/
 void mettre_un_message_dans_le_bon_ordre(json_t *packets) {
    size_t taille_packet = json_array_size(packets);  
    json_t **pointeurs_packets = malloc_avec_gestion_erreurs(taille_packet * sizeof(json_t *));
@@ -835,6 +885,13 @@ char *obtenir_chaine_vide(size_t taille) {
    return chaine;
 }
 
+/**
+ * Fait la concaténation à la 1e chaîne de la 2e chaînes concaténée à un numbre et libère l'espace mémoire pour la 2e.
+ * 
+ * @param chaine_1 La 1e chaîne
+ * @param chaine_2 La 2e chaîne
+ * @param Le nombre
+*/
 void strcat_avec_free_2e_chaine(char *chaine_1, char* msg, int nb) {
    char *chaine_2 = obtenir_ligne_msg_nb(msg, nb);
    strcat(chaine_1, chaine_2);
@@ -944,6 +1001,11 @@ void enregistrer_stats(statistiques_t *statistiques, int argc, const char *argv[
    fclose(fichier);
 }
 
+/**
+ * Effectue la libération de mémoire reliée au type statistiques_t.
+ * 
+ * @parma statistiques Les statistiques
+*/
 void liberer_statistiques(statistiques_t *statistiques) {
    free(statistiques->messsage_avec_le_plus_de_packets);
    free(statistiques->chevauchements);
