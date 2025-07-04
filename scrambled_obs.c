@@ -65,67 +65,30 @@ typedef struct {
 #######################################################################
 */
 
-/**
- * Effectue un swap de deux objets JSON de messages du tri QuickSort sur les messages selon l'ID.
- * 
- * @param messages Le JSON array des messages
- * @param indice_1 L'indice du premier objet JSON de message
- * @param indice_2 L'indice du deuxième objet JSON de message
-*/
-void swap_messages(json_t *messages, size_t indice_1, size_t indice_2) {
-   json_t *message_1 = json_array_get(messages, indice_1);
-   json_t *message_2 = json_array_get(messages, indice_2);
-   json_array_remove(messages, indice_1);
-   json_array_remove(messages, indice_1);
-   json_array_insert(messages, indice_1, message_2);
-   json_array_insert(messages, indice_2, message_1);
-}
-
-/**
- * Retourne l'ID d'un objet JSON d'un message à un indice donné.
- * 
- * @param messages Le JSON array des messages
- * @param indice L'indice
- * @return L'ID
-*/
-int obtenir_id(json_t *messages, size_t indice) {
-   json_t *message = json_array_get(messages, indice);
-   
+int obtenir_id(json_t *message) {
    return (int) json_integer_value(json_object_get(message, "ID"));
 }
 
-/**
- * Effectue une partition du tri QuickSort sur les messages selon l'ID.
- * 
- * @param messages Le JSON array des messages
- * @param low L'indice de gauche de QuickSort
- * @param high L'indice de droite de QuickSort
- * @return L'indice de partition
-*/
-size_t partionner_pour_messages(json_t *messages, size_t low, size_t high) {
-   size_t i = low, j = high;
-   while (i < j) {
-      while (obtenir_id(messages, i) <= obtenir_id(messages, low) && i <= high - 1) i++;
-      while (obtenir_id(messages, j) > obtenir_id(messages, low) && j >= low + 1) j--;
-      if (i < j) swap_messages(messages, i, j);
-   }
-   swap_messages(messages, low, j);
-   return j;
+int comp_pour_qsort_pour_messages(const void *a, const void *b) {
+   return (obtenir_id(*(json_t **)a) - obtenir_id(*(json_t **)b));
 }
 
 /**
- * Effectue un tri QuickSort sur les messages selon l'ID.
- * 
- * @param messages Le JSON array des messages
- * @param low L'indice de gauche de QuickSort
- * @param high L'indice de droite de QuickSort
-*/
-void quick_sort_messages(json_t *messages, size_t low, size_t high) {
-   if (low < high) {
-      int indicePartionne = partionner_pour_messages(messages, low, high);
-      quick_sort_messages(messages, low, indicePartionne - 1);
-      quick_sort_messages(messages, indicePartionne + 1, high);
+ * Crée un pointeur avec malloc avec la taille spécifiée et gère l'erreur avec un message sur la sortie d'erreur
+ * standard et un code de sortie s'il n'y a plus d'espace mémoire.
+ *
+ * @param size Le nombre d'octets à réserver
+ * @return Le pointeur créé
+ */
+void *malloc_avec_gestion_erreurs(size_t size) {
+   void *resultat = malloc(size);
+
+   if (resultat == NULL) {
+      fprintf(stderr, "Erreur : Échec d'allocation mémoire\n");
+      exit(ERROR_MEMORY_ALLOCATION);
    }
+
+   return resultat;
 }
 
 /**
@@ -134,7 +97,18 @@ void quick_sort_messages(json_t *messages, size_t low, size_t high) {
  * @param messages Le JSON array des messages
 */
 void mettre_messages_en_ordre_croissant_de_id(json_t *messages) {
-   quick_sort_messages(messages, 0, json_array_size(messages) - 1);
+   size_t taille_messages = json_array_size(messages);  
+   json_t **pointeurs_messages = malloc_avec_gestion_erreurs(taille_messages * sizeof(json_t *));
+
+   for (size_t i = 0; i < taille_messages; i++) {
+     pointeurs_messages[i] = json_array_get(messages, i);
+   }
+
+   qsort(pointeurs_messages, taille_messages, sizeof(json_t *), comp_pour_qsort_pour_messages);
+
+   for (size_t i = 0; i < taille_messages; i++) {
+      json_array_set(messages, i, pointeurs_messages[i]);
+   }
 }
 
 /**
@@ -163,24 +137,6 @@ int obtenir_indice_messsage_avec_le_plus_de_packets(json_t *messages) {
       }
    }
    return indice_max;
-}
-
-/**
- * Crée un pointeur avec malloc avec la taille spécifiée et gère l'erreur avec un message sur la sortie d'erreur
- * standard et un code de sortie s'il n'y a plus d'espace mémoire.
- *
- * @param size Le nombre d'octets à réserver
- * @return Le pointeur créé
- */
-void *malloc_avec_gestion_erreurs(size_t size) {
-   void *resultat = malloc(size);
-
-   if (resultat == NULL) {
-      fprintf(stderr, "Erreur : Échec d'allocation mémoire\n");
-      exit(ERROR_MEMORY_ALLOCATION);
-   }
-
-   return resultat;
 }
 
 /**
