@@ -1,0 +1,3 @@
+Packet0: ID = 1, seq = 0, term = 0, size = 5, offset = 0, data = Hello
+Packet1: ID = 1, seq = 1, term = 0, size = 2, offset = 5, data =  W
+Packet2: ID = 1, seq = 2, term = 1, size = 5, offset = 6, data = World

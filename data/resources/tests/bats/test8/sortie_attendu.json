@@ -1,0 +1,68 @@
+{
+  "messages": [
+    {
+      "ID": 1,
+      "packets": [
+        {
+          "ID": 1,
+          "seq": 0,
+          "term": 0,
+          "size": 5,
+          "offset": 0,
+          "data": "Hello"
+        },
+        {
+          "ID": 1,
+          "seq": 1,
+          "term": 0,
+          "size": 1,
+          "offset": 5,
+          "data": " "
+        },
+        {
+          "ID": 1,
+          "seq": 2,
+          "term": 1,
+          "size": 5,
+          "offset": 6,
+          "data": "World"
+        }
+      ],
+      "size": 11,
+      "data": "Hello World"
+    },
+    {
+      "ID": 2,
+      "packets": [
+        {
+          "ID": 2,
+          "seq": 0,
+          "term": 0,
+          "size": 8,
+          "offset": 0,
+          "data": "Greeting"
+        },
+        {
+          "ID": 2,
+          "seq": 1,
+          "term": 0,
+          "size": 1,
+          "offset": 8,
+          "data": " "
+        },
+        {
+          "ID": 2,
+          "seq": 2,
+          "term": 1,
+          "size": 7,
+          "offset": 9,
+          "data": "Friends"
+        }
+      ],
+      "size": 16,
+      "data": "Greeting Friends"
+    }
+  ],
+  "size": 27,
+  "data": "Hello WorldGreeting Friends"
+}
