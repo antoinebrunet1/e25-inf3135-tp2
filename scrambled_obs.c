@@ -244,6 +244,7 @@ void ajouter_data_root(json_t *root, json_t *messages) {
    json_t *message;
    int size_root = (int) json_integer_value(json_object_get(root, "size"));
    char *data_root = malloc_avec_gestion_erreurs(size_root + 1);
+   data_root[0] = '\0';
    
    for (int i = 0; i < json_array_size(messages); i++) {
       message = json_array_get(messages, i);
