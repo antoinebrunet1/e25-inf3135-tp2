@@ -65,67 +65,30 @@ typedef struct {
 #######################################################################
 */
 
-/**
- * Effectue un swap de deux objets JSON de messages du tri QuickSort sur les messages selon l'ID.
- * 
- * @param messages Le JSON array des messages
- * @param indice_1 L'indice du premier objet JSON de message
- * @param indice_2 L'indice du deuxième objet JSON de message
-*/
-void swap_messages(json_t *messages, size_t indice_1, size_t indice_2) {
-   json_t *message_1 = json_array_get(messages, indice_1);
-   json_t *message_2 = json_array_get(messages, indice_2);
-   json_array_remove(messages, indice_1);
-   json_array_remove(messages, indice_1);
-   json_array_insert(messages, indice_1, message_2);
-   json_array_insert(messages, indice_2, message_1);
-}
-
-/**
- * Retourne l'ID d'un objet JSON d'un message à un indice donné.
- * 
- * @param messages Le JSON array des messages
- * @param indice L'indice
- * @return L'ID
-*/
-int obtenir_id(json_t *messages, size_t indice) {
-   json_t *message = json_array_get(messages, indice);
-   
+int obtenir_id(json_t *message) {
    return (int) json_integer_value(json_object_get(message, "ID"));
 }
 
-/**
- * Effectue une partition du tri QuickSort sur les messages selon l'ID.
- * 
- * @param messages Le JSON array des messages
- * @param low L'indice de gauche de QuickSort
- * @param high L'indice de droite de QuickSort
- * @return L'indice de partition
-*/
-size_t partionner_pour_messages(json_t *messages, size_t low, size_t high) {
-   size_t i = low, j = high;
-   while (i < j) {
-      while (obtenir_id(messages, i) <= obtenir_id(messages, low) && i <= high - 1) i++;
-      while (obtenir_id(messages, j) > obtenir_id(messages, low) && j >= low + 1) j--;
-      if (i < j) swap_messages(messages, i, j);
-   }
-   swap_messages(messages, low, j);
-   return j;
+int comp_pour_qsort_pour_messages(const void *a, const void *b) {
+   return (obtenir_id(*(json_t **)a) - obtenir_id(*(json_t **)b));
 }
 
 /**
- * Effectue un tri QuickSort sur les messages selon l'ID.
- * 
- * @param messages Le JSON array des messages
- * @param low L'indice de gauche de QuickSort
- * @param high L'indice de droite de QuickSort
-*/
-void quick_sort_messages(json_t *messages, size_t low, size_t high) {
-   if (low < high) {
-      int indicePartionne = partionner_pour_messages(messages, low, high);
-      quick_sort_messages(messages, low, indicePartionne - 1);
-      quick_sort_messages(messages, indicePartionne + 1, high);
+ * Crée un pointeur avec malloc avec la taille spécifiée et gère l'erreur avec un message sur la sortie d'erreur
+ * standard et un code de sortie s'il n'y a plus d'espace mémoire.
+ *
+ * @param size Le nombre d'octets à réserver
+ * @return Le pointeur créé
+ */
+void *malloc_avec_gestion_erreurs(size_t size) {
+   void *resultat = malloc(size);
+
+   if (resultat == NULL) {
+      fprintf(stderr, "Erreur : Échec d'allocation mémoire\n");
+      exit(ERROR_MEMORY_ALLOCATION);
    }
+
+   return resultat;
 }
 
 /**
@@ -134,7 +97,18 @@ void quick_sort_messages(json_t *messages, size_t low, size_t high) {
  * @param messages Le JSON array des messages
 */
 void mettre_messages_en_ordre_croissant_de_id(json_t *messages) {
-   quick_sort_messages(messages, 0, json_array_size(messages) - 1);
+   size_t taille_messages = json_array_size(messages);  
+   json_t **pointeurs_messages = malloc_avec_gestion_erreurs(taille_messages * sizeof(json_t *));
+
+   for (size_t i = 0; i < taille_messages; i++) {
+     pointeurs_messages[i] = json_array_get(messages, i);
+   }
+
+   qsort(pointeurs_messages, taille_messages, sizeof(json_t *), comp_pour_qsort_pour_messages);
+
+   for (size_t i = 0; i < taille_messages; i++) {
+      json_array_set(messages, i, pointeurs_messages[i]);
+   }
 }
 
 /**
@@ -163,24 +137,6 @@ int obtenir_indice_messsage_avec_le_plus_de_packets(json_t *messages) {
       }
    }
    return indice_max;
-}
-
-/**
- * Crée un pointeur avec malloc avec la taille spécifiée et gère l'erreur avec un message sur la sortie d'erreur
- * standard et un code de sortie s'il n'y a plus d'espace mémoire.
- *
- * @param size Le nombre d'octets à réserver
- * @return Le pointeur créé
- */
-void *malloc_avec_gestion_erreurs(size_t size) {
-   void *resultat = malloc(size);
-
-   if (resultat == NULL) {
-      fprintf(stderr, "Erreur : Échec d'allocation mémoire\n");
-      exit(ERROR_MEMORY_ALLOCATION);
-   }
-
-   return resultat;
 }
 
 /**
@@ -284,6 +240,34 @@ void ajouter_size_et_data_un_message(json_t *message) {
    ajouter_data_un_message(message);
 }
 
+void ajouter_data_root(json_t *root, json_t *messages) {
+   json_t *message;
+   int size_root = (int) json_integer_value(json_object_get(root, "size"));
+   char *data_root = malloc_avec_gestion_erreurs(size_root + 1);
+   data_root[0] = '\0';
+   
+   for (int i = 0; i < json_array_size(messages); i++) {
+      message = json_array_get(messages, i);
+      const char *data_message = json_string_value(json_object_get(message, "data"));
+      strcat(data_root, data_message);
+   }
+   
+   json_object_set(root, "data", json_string(data_root));
+}
+
+void ajouter_size_root(json_t *root, json_t *messages) {
+   json_t *message;
+   int size_root = 0, size_message;
+   
+   for (int i = 0; i < json_array_size(messages); i++) {
+      message = json_array_get(messages, i);
+      size_message = (int) json_integer_value(json_object_get(message, "size"));
+      size_root += size_message;
+   }
+   
+   json_object_set(root, "size", json_integer(size_root));
+}
+
 /**
  * Ajoute les champs size et data à tous les messages.
  * 
@@ -296,6 +280,12 @@ void ajouter_size_et_data_tous_les_messages(json_t *messages) {
       message = json_array_get(messages, i);
       ajouter_size_et_data_un_message(message);
    }
+}
+
+void ajouter_size_et_data(json_t *root, json_t *messages) {
+   ajouter_size_et_data_tous_les_messages(messages);
+   ajouter_size_root(root, messages);
+   ajouter_data_root(root, messages);
 }
 
 /**
@@ -365,7 +355,7 @@ char *obtenir_nouvelle_data_packet(json_t *packet, int vraie_taille_packet) {
 */
 void ajouter_stats_nb_avec_chevauchements(int champ_size_packet, int diff_offset, statistiques_t *statistiques,
       chevauchement_t *chevauchement) {
-   if (champ_size_packet >= diff_offset) {
+   if (champ_size_packet != diff_offset) {
       statistiques->nb_messages_avec_chevauchement++;
       chevauchement->nb_chevauchements++;
    }
@@ -390,7 +380,7 @@ int obtenir_vraie_taille_packet(json_t *packet, json_t *packet_suivant, statisti
    int diff_offset = offset_packet_suivant - offset_packet;
    ajouter_stats_nb_avec_chevauchements(champ_size_packet, diff_offset, statistiques, chevauchement);
    
-   return (champ_size_packet < diff_offset) ? champ_size_packet : diff_offset;
+   return (champ_size_packet == diff_offset) ? champ_size_packet : diff_offset;
 }
 
 /**
@@ -457,7 +447,10 @@ void supprimer_packets_en_double_pour_un_message(json_t *packets, statistiques_t
    json_t *packet_precedent = json_array_get(packets, 0), *packet_courant;
    for (int i = 1; i < json_array_size(packets); i++) {
       packet_courant = json_array_get(packets, i);
-      if (packets_sont_doublons(packet_precedent, packet_courant, statistiques)) json_array_remove(packets, i);
+      if (packets_sont_doublons(packet_precedent, packet_courant, statistiques)) {
+         json_array_remove(packets, i);
+         i--;
+      }
       else packet_precedent = packet_courant;
    }
 }
@@ -477,22 +470,6 @@ void supprimer_packets_en_double_pour_tous_les_messages(json_t *messages, statis
       packets = json_object_get(message, "packets");
       supprimer_packets_en_double_pour_un_message(packets, statistiques);
    }
-}
-
-/**
- * Effectue un swap de deux objets JSON de packets du tri QuickSort sur les packets selon le offset.
- * 
- * @param packets Le JSON array des packets
- * @param indice_1 L'indice du premier objet JSON de packet
- * @param indice_2 L'indice du deuxième objet JSON de packet
-*/
-void swap_packets(json_t *packets, size_t indice_1, size_t indice_2) {
-   json_t *packet_1 = json_array_get(packets, indice_1);
-   json_t *packet_2 = json_array_get(packets, indice_2);
-   json_array_remove(packets, indice_1);
-   json_array_remove(packets, indice_1);
-   json_array_insert(packets, indice_1, packet_2);
-   json_array_insert(packets, indice_2, packet_1);
 }
 
 /**
@@ -519,37 +496,26 @@ int obtenir_offset(json_t *packets, size_t indice) {
    return (int) json_integer_value(json_object_get(packet, "offset"));
 }
 
-/**
- * Effectue une partition du tri QuickSort sur les packets selon le offset
- * 
- * @param packets Le JSON array des packets
- * @param low L'indice de gauche de QuickSort
- * @param high L'indice de droite de QuickSort
- * @return L'indice de partition
-*/  
-size_t partionner_pour_packets(json_t *packets, size_t low, size_t high) {
-   size_t i = low, j = high;
-   while (i < j) {
-      while (obtenir_offset(packets, i) <= obtenir_offset(packets, low) && i <= high - 1) i++;
-      while (obtenir_offset(packets, j) > obtenir_offset(packets, low) && j >= low + 1) j--;
-      if (i < j) swap_packets(packets, i, j);
-   }
-   swap_packets(packets, low, j);
-   return j;
+int obtenir_offset_pour_packet(json_t *packet) {
+   return (int) json_integer_value(json_object_get(packet, "offset"));
 }
 
-/**
- * Effectue un tri QuickSort sur les packets selon le offset
- * 
- * @param packets Le JSON array des packets
- * @param low L'indice de gauche de QuickSort
- * @param high L'indice de droite de QuickSort
-*/
-void quick_sort_packets(json_t *packets, size_t low, size_t high) {
-   if (low < high) {
-      int indicePartionne = partionner_pour_packets(packets, low, high);
-      quick_sort_packets(packets, low, indicePartionne - 1);
-      quick_sort_packets(packets, indicePartionne + 1, high);
+int comp_pour_qsort_pour_packets(const void *a, const void *b) {
+   return (obtenir_offset_pour_packet(*(json_t **)a) - obtenir_offset_pour_packet(*(json_t **)b));
+}
+
+void mettre_un_message_dans_le_bon_ordre(json_t *packets) {
+   size_t taille_packet = json_array_size(packets);  
+   json_t **pointeurs_packets = malloc_avec_gestion_erreurs(taille_packet * sizeof(json_t *));
+
+   for (size_t i = 0; i < taille_packet; i++) {
+     pointeurs_packets[i] = json_array_get(packets, i);
+   }
+
+   qsort(pointeurs_packets, taille_packet, sizeof(json_t *), comp_pour_qsort_pour_packets);
+
+   for (size_t i = 0; i < taille_packet; i++) {
+      json_array_set(packets, i, pointeurs_packets[i]);
    }
 }
 
@@ -565,7 +531,7 @@ void mettre_packets_dans_bon_ordre(json_t *messages) {
    for (int i = 0; i < json_array_size(messages); i++) {
       message = json_array_get(messages, i);
       packets = json_object_get(message, "packets");
-      quick_sort_packets(packets, 0, json_array_size(packets) - 1);
+      mettre_un_message_dans_le_bon_ordre(packets);
    }
 }
 
@@ -621,13 +587,13 @@ int obtenir_indice_message_json_arr(json_t *messages, Packet *packet) {
  * @param packet_json_obj L'objet JSON
  * @param packet Le packet
 */
-void remplir_packet_json_obj(json_t *packet_json_obj, Packet *packet) {
-   json_object_set_new(packet_json_obj, "ID", json_integer(packet->ID));
-   json_object_set_new(packet_json_obj, "seq", json_integer(packet->seq));
-   json_object_set_new(packet_json_obj, "term", json_integer(packet->term));
-   json_object_set_new(packet_json_obj, "size", json_integer(packet->size));
-   json_object_set_new(packet_json_obj, "offset", json_integer(packet->offset));
-   json_object_set_new(packet_json_obj, "data", json_string(packet->data));
+void remplir_packet_json_obj(json_t *packet_json_obj, Packet packet) {
+   json_object_set_new(packet_json_obj, "ID", json_integer(packet.ID));
+   json_object_set_new(packet_json_obj, "seq", json_integer(packet.seq));
+   json_object_set_new(packet_json_obj, "term", json_integer(packet.term));
+   json_object_set_new(packet_json_obj, "size", json_integer(packet.size));
+   json_object_set_new(packet_json_obj, "offset", json_integer(packet.offset));
+   json_object_set_new(packet_json_obj, "data", json_string(packet.data));
 }
 
 /**
@@ -637,12 +603,12 @@ void remplir_packet_json_obj(json_t *packet_json_obj, Packet *packet) {
  * @param messages Le JSON array des messages
  * @param packet Le packet
 */
-void ajouter_packet_a_root_json_obj(json_t *root, json_t *messages, Packet *packet) {
-   int indice_message_json_arr = obtenir_indice_message_json_arr(messages, packet);
+void ajouter_packet_a_root_json_obj(json_t *root, json_t *messages, Packet packet) {
+   int indice_message_json_arr = obtenir_indice_message_json_arr(messages, &packet);
    json_t *packet_json_obj = json_object();
    remplir_packet_json_obj(packet_json_obj, packet);
    if (indice_message_json_arr == -1) {
-      ajouter_packet_a_root_json_obj_message_absent(messages, packet, packet_json_obj);
+      ajouter_packet_a_root_json_obj_message_absent(messages, &packet, packet_json_obj);
    } else {
       ajouter_packet_a_root_json_obj_message_present(messages, indice_message_json_arr, packet_json_obj);
    }
@@ -673,11 +639,11 @@ void remplir_root_json_obj(json_t *root, pile_packets *pile, statistiques_t *sta
    json_t *messages = json_array();
    json_object_set_new(root, "messages", messages);
    while (!pile_de_packets_est_vide(pile))
-      ajouter_packet_a_root_json_obj(root, messages, &pop_chainon_de_pile_de_packets(pile));
+      ajouter_packet_a_root_json_obj(root, messages, pop_chainon_de_pile_de_packets(pile));
    supprimer_pile_de_packets(pile);
    free(pile);
    gerer_packets(messages, statistiques);
-   ajouter_size_et_data_tous_les_messages(messages);
+   ajouter_size_et_data(root, messages);
 }
 
 /**
@@ -728,7 +694,7 @@ void remplir_attributs_dans_packet(const char* ligne, Packet *packet) {
    char *attributs = obtenir_chaine_attributs(ligne);
    packet->ID = atoi(obtenir_valeur(strtok(attributs, ",")));
    packet->seq = atoi(obtenir_valeur(strtok(NULL, ",")));
-   packet->term = obtenir_valeur(strtok(NULL, ","))[0];
+   packet->term = obtenir_valeur(strtok(NULL, ","))[0] - 48; // 48 = code ASCII de '0'
    packet->size = (size_t) atoi(obtenir_valeur(strtok(NULL, ",")));
    packet->offset = (size_t) atoi(obtenir_valeur(strtok(NULL, ",")));
    remplir_data_dans_packet(obtenir_valeur(strtok(NULL, ",")), packet);
@@ -1102,7 +1068,7 @@ int obtenir_vraie_taille_packet_sans_stats(json_t *packet, json_t *packet_suivan
    int offset_packet_suivant = (int) json_integer_value(json_object_get(packet_suivant, "offset"));
    int diff_offset = offset_packet_suivant - offset_packet;
    
-   return (champ_size_packet < diff_offset) ? champ_size_packet : diff_offset;
+   return (champ_size_packet == diff_offset) ? champ_size_packet : diff_offset;
 }
 
 /**
@@ -1145,7 +1111,10 @@ void supprimer_packets_en_double_pour_un_message_sans_stats(json_t *packets) {
    json_t *packet_precedent = json_array_get(packets, 0), *packet_courant;
    for (int i = 1; i < json_array_size(packets); i++) {
       packet_courant = json_array_get(packets, i);
-      if (packets_sont_doublons_sans_stats(packet_precedent, packet_courant)) json_array_remove(packets, i);
+      if (packets_sont_doublons_sans_stats(packet_precedent, packet_courant)) {
+         json_array_remove(packets, i);
+         i--;
+      }
       else packet_precedent = packet_courant;
    }
 }
@@ -1158,7 +1127,7 @@ void supprimer_packets_en_double_pour_un_message_sans_stats(json_t *packets) {
 void mettre_packets_dans_bon_ordre_pour_un_message(json_t *message) {
    json_t *packets;
    packets = json_object_get(message, "packets");
-   quick_sort_packets(packets, 0, json_array_size(packets) - 1);
+   mettre_un_message_dans_le_bon_ordre(packets);
 }
 
 /**
@@ -1190,7 +1159,7 @@ void ajouter_packets_a_root_json_obj(pile_packets *pile, json_t *messages, json_
    Packet packet;
    while (!pile_de_packets_est_vide(pile)) {
       packet = pop_chainon_de_pile_de_packets(pile);
-      ajouter_packet_a_root_json_obj(root, messages, &packet);
+      ajouter_packet_a_root_json_obj(root, messages, packet);
    }
 }
 
@@ -1247,7 +1216,7 @@ json_t *obtenir_message_json_sans_data_et_size(const Message *m) {
    json_object_set(message_json, "packets", packets_json);
    while (!pile_de_packets_est_vide(m->packets)) {
       json_t *packet_json_obj = json_object();
-      remplir_packet_json_obj(packet_json_obj, &pop_chainon_de_pile_de_packets(m->packets));
+      remplir_packet_json_obj(packet_json_obj, pop_chainon_de_pile_de_packets(m->packets));
    }
    return message_json;
 }

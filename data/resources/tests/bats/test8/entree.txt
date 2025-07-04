@@ -1,0 +1,6 @@
+Packet0: ID = 1, seq = 0, term = 0, size = 5, offset = 0, data = Hello
+Packet1: ID = 2, seq = 0, term = 0, size = 8, offset = 0, data = Greeting
+Packet2: ID = 2, seq = 1, term = 0, size = 1, offset = 8, data =  
+Packet3: ID = 2, seq = 2, term = 1, size = 7, offset = 9, data = Friends
+Packet4: ID = 1, seq = 1, term = 0, size = 1, offset = 5, data =  
+Packet5: ID = 1, seq = 2, term = 1, size = 5, offset = 6, data = World

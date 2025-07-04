@@ -1,0 +1,9 @@
+=== STATISTIQUES ===
+Paquets reçus: 6
+Paquets dupliqués: 0
+Messages avec chevauchement: 0
+  - Message ID 1: 0 chevauchements
+  - Message ID 2: 0 chevauchements
+Messages sans chevauchement: 2
+Message avec le plus de paquets: ID 1 (3 paquets)
+Messages totaux: 2
