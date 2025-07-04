@@ -1,3 +1,8 @@
+/**
+ * Ceci est un module util qui a pour but d'implémenter une pile pour des packets.
+ *
+ * @author Antoine Brunet
+ */
 #ifndef PILE_PACKETS_H
 #define PILE_PACKETS_H
 #include "scrambled_obs.h"
