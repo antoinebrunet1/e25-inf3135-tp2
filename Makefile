@@ -4,7 +4,7 @@ compliation: scrambled_obs.c pile_packets.c scrambled_obs.h pile_packets.h
 doc: README.md misc/github-pandoc.css
 	pandoc -f markdown -t html5 -o README.html README.md -c misc/github-pandoc.css
 
-test: test-unit test-bats
+test: test-unit test-func
 
 test-unit: test-unit-compilation test-unit-execution
 	
