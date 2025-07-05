@@ -113,16 +113,11 @@ void *malloc_avec_gestion_erreurs(size_t size) {
 void mettre_messages_en_ordre_croissant_de_id(json_t *messages) {
    size_t taille_messages = json_array_size(messages);  
    json_t **pointeurs_messages = malloc_avec_gestion_erreurs(taille_messages * sizeof(json_t *));
-
-   for (size_t i = 0; i < taille_messages; i++) {
+   for (size_t i = 0; i < taille_messages; i++)
      pointeurs_messages[i] = json_array_get(messages, i);
-   }
-
    qsort(pointeurs_messages, taille_messages, sizeof(json_t *), comp_pour_qsort_pour_messages);
-
-   for (size_t i = 0; i < taille_messages; i++) {
+   for (size_t i = 0; i < taille_messages; i++)
       json_array_set(messages, i, pointeurs_messages[i]);
-   }
 }
 
 /**
@@ -261,17 +256,13 @@ void ajouter_size_et_data_un_message(json_t *message) {
  * @param messages Les messages
 */
 void ajouter_data_root(json_t *root, json_t *messages) {
-   json_t *message;
-   int size_root = (int) json_integer_value(json_object_get(root, "size"));
-   char *data_root = malloc_avec_gestion_erreurs(size_root + 1);
+   char *data_root = malloc_avec_gestion_erreurs((int) json_integer_value(json_object_get(root, "size")) + 1);
    data_root[0] = '\0';
-   
    for (int i = 0; i < json_array_size(messages); i++) {
-      message = json_array_get(messages, i);
+      json_t *message = json_array_get(messages, i);
       const char *data_message = json_string_value(json_object_get(message, "data"));
       strcat(data_root, data_message);
    }
-   
    json_object_set(root, "data", json_string(data_root));
 }
 
@@ -284,13 +275,11 @@ void ajouter_data_root(json_t *root, json_t *messages) {
 void ajouter_size_root(json_t *root, json_t *messages) {
    json_t *message;
    int size_root = 0, size_message;
-   
    for (int i = 0; i < json_array_size(messages); i++) {
       message = json_array_get(messages, i);
       size_message = (int) json_integer_value(json_object_get(message, "size"));
       size_root += size_message;
    }
-   
    json_object_set(root, "size", json_integer(size_root));
 }
 
@@ -475,14 +464,13 @@ bool packets_sont_doublons(json_t *packet_1, json_t *packet_2, statistiques_t *s
  * @param statistiques La struct qui représente les statistiques
 */
 void supprimer_packets_en_double_pour_un_message(json_t *packets, statistiques_t *statistiques) {
-   json_t *packet_precedent = json_array_get(packets, 0), *packet_courant;
+   json_t *packet_precedent = json_array_get(packets, 0);
    for (int i = 1; i < json_array_size(packets); i++) {
-      packet_courant = json_array_get(packets, i);
-      if (packets_sont_doublons(packet_precedent, packet_courant, statistiques)) {
+      if (packets_sont_doublons(packet_precedent, json_array_get(packets, i), statistiques)) {
          json_array_remove(packets, i);
          i--;
       }
-      else packet_precedent = packet_courant;
+      else packet_precedent = json_array_get(packets, i);
    }
 }
 
@@ -557,16 +545,11 @@ int comp_pour_qsort_pour_packets(const void *a, const void *b) {
 void mettre_un_message_dans_le_bon_ordre(json_t *packets) {
    size_t taille_packet = json_array_size(packets);  
    json_t **pointeurs_packets = malloc_avec_gestion_erreurs(taille_packet * sizeof(json_t *));
-
-   for (size_t i = 0; i < taille_packet; i++) {
+   for (size_t i = 0; i < taille_packet; i++)
      pointeurs_packets[i] = json_array_get(packets, i);
-   }
-
    qsort(pointeurs_packets, taille_packet, sizeof(json_t *), comp_pour_qsort_pour_packets);
-
-   for (size_t i = 0; i < taille_packet; i++) {
+   for (size_t i = 0; i < taille_packet; i++)
       json_array_set(packets, i, pointeurs_packets[i]);
-   }
 }
 
 /**
@@ -953,6 +936,17 @@ char *obtenir_lignes_messages_avec_chevauchement(statistiques_t *statistiques) {
 }
 
 /**
+ * Fait la concaténation de deux chaînes et libère la mémoire pour la 2e chaîne.
+ * 
+ * @param chaine1 La 1e chaîne
+ * @param chaine2 La 2e chaîne
+*/
+void strcat_free_2e_chaine_sans_nb(char *chaine1, char *chaine2) {
+   strcat(chaine1, chaine2);
+   free(chaine2);
+}
+
+/**
  * Retourne la chaîne pour les statistiques.
  * 
  * @param statistiques La struct qui représente les statistiques
@@ -962,9 +956,7 @@ char *obtenir_chaine_stats(statistiques_t *statistiques) {
    char *chaine = obtenir_chaine_vide(2046);
    strcat_avec_free_2e_chaine(chaine, "=== STATISTIQUES ===\nPaquets reçus: ", statistiques->nb_packets_recus);
    strcat_avec_free_2e_chaine(chaine, "Paquets dupliqués: ", statistiques->nb_packets_dupliques);
-   char *lignes_messages_avec_chevauchement = obtenir_lignes_messages_avec_chevauchement(statistiques);
-   strcat(chaine, lignes_messages_avec_chevauchement);
-   free(lignes_messages_avec_chevauchement);
+   strcat(chaine, obtenir_lignes_messages_avec_chevauchement(statistiques));
    strcat_avec_free_2e_chaine(chaine, "Messages sans chevauchement: ", statistiques->nb_messages - statistiques->nb_messages_avec_chevauchement);
    strcat(chaine, obtenir_ligne_messsage_avec_le_plus_de_packets(statistiques));
    strcat_avec_free_2e_chaine(chaine, "Messages totaux: ", statistiques->nb_messages);
@@ -1170,14 +1162,13 @@ bool packets_sont_doublons_sans_stats(json_t *packet_1, json_t *packet_2) {
  * @param packets Le JSON array des packets
 */
 void supprimer_packets_en_double_pour_un_message_sans_stats(json_t *packets) {
-   json_t *packet_precedent = json_array_get(packets, 0), *packet_courant;
+   json_t *packet_precedent = json_array_get(packets, 0);
    for (int i = 1; i < json_array_size(packets); i++) {
-      packet_courant = json_array_get(packets, i);
-      if (packets_sont_doublons_sans_stats(packet_precedent, packet_courant)) {
+      if (packets_sont_doublons_sans_stats(packet_precedent, json_array_get(packets, i))) {
          json_array_remove(packets, i);
          i--;
       }
-      else packet_precedent = packet_courant;
+      else packet_precedent = json_array_get(packets, i);
    }
 }
 
