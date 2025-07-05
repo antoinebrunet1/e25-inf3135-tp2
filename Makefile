@@ -1,4 +1,4 @@
-compliation: scrambled_obs.c pile_packets.c scrambled_obs.h pile_packets.h
+compilation: scrambled_obs.c pile_packets.c scrambled_obs.h pile_packets.h
 	gcc -std=c99 -Wall -Wextra -Werror -o scrambled_obs scrambled_obs.c pile_packets.c -ljansson
 
 clean:
@@ -17,7 +17,7 @@ test-unit-compilation: tests/unit/cunit.c scrambled_obs.c pile_packets.c scrambl
 test-unit-execution: tests/unit/cunit_tests
 	./tests/unit/cunit_tests
 
-test-func: tests/bats/tests.bats scrambled_obs.c pile_packets.c scrambled_obs.h pile_packets.h
+test-func: tests/bats/tests.bats compilation
 	bats tests/bats/tests.bats
 	
 coverage: test-unit-compilation-coverage test-unit-execution-coverage test-unit-coverage-rapport
