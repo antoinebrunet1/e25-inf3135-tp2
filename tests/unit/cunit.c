@@ -83,16 +83,13 @@ void test8_supprimer_pile_deux_chainons() {
     pile_packets *pile = malloc(sizeof(pile_packets*));
     pile->premier = NULL;
     pile->taille = 0;
-    Packet *packet1 = malloc(sizeof(Packet*));
-    empiler_sur_pile_de_packets(pile, packet1);
-    Packet *packet2 = malloc(sizeof(Packet*));
-    empiler_sur_pile_de_packets(pile, packet2);
+    empiler_sur_pile_de_packets(pile, malloc(sizeof(Packet*)));
+    empiler_sur_pile_de_packets(pile, malloc(sizeof(Packet*)));
     supprimer_pile_de_packets(pile);
     CU_ASSERT_TRUE(pile_de_packets_est_vide(pile));
 }
 
-int main(int argc, char **argv) {
-    CU_initialize_registry();
+void ajouter_tests_suite1(void) {
     CU_pSuite suite1 = CU_add_suite("Suite 1 : Tests des structures de données", NULL, NULL);
     CU_add_test(suite1, "Test 1 : Initialiser pile", test1_initialiser_pile);
     CU_add_test(suite1, "Test 2 : Empiler sur pile vide", test2_empiler_sur_pile_vide);
@@ -102,6 +99,11 @@ int main(int argc, char **argv) {
     CU_add_test(suite1, "Test 6 : pop_chainon pour pile non vide", test6_pop_chainon_pile_non_vide);
     CU_add_test(suite1, "Test 7 : supprimer_pile_de_packets pour pile avec un chaînon", test7_supprimer_pile_un_chainon);
     CU_add_test(suite1, "Test 8 : supprimer_pile_de_packets pour pile avec deux chaînons", test8_supprimer_pile_deux_chainons);
+}
+
+int main(int argc, char **argv) {
+    CU_initialize_registry();
+    ajouter_tests_suite1();
     CU_basic_set_mode(CU_BRM_VERBOSE);
     CU_basic_run_tests();
     CU_cleanup_registry();
