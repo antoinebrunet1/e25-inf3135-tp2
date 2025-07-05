@@ -65,7 +65,6 @@ Packet pop_chainon_de_pile_de_packets(pile_packets *pile) {
    free(chainon->packet);
    free(chainon);
    --pile->taille;
-
    return packet;
 }
 
