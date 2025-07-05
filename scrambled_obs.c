@@ -1005,6 +1005,26 @@ void liberer_statistiques(statistiques_t *statistiques) {
 }
 
 /**
+ * Montre le résultat (root) sur stdout et dans db.json et enregistre les statistiques dans le fichier approporié.
+ * 
+ * @param argc Le nombre d'arguments
+ * @param argv Les arguments
+ * @param pile La pile
+ * @param statistiques Les statistiques
+ * @param root root
+*/
+void montrer_resultat_et_enregistrer_stats(const int argc, const char *argv[], pile_packets *pile,
+                                           statistiques_t *statistiques, json_t *root) {
+   remplir_packets_lus(argc, argv, pile, statistiques);
+   remplir_root_json_obj(root, pile, statistiques);
+   remplir_statistiques_manquantes(statistiques, root, argc);
+   montrer_resultat(root);
+   json_decref(root);
+   enregistrer_stats(statistiques, argc, argv);
+   liberer_statistiques(statistiques);
+}
+
+/**
  * Fonction principale du programme
  *
  * @param argc Le nombre d'arguments
@@ -1015,14 +1035,8 @@ int main(const int argc, const char *argv[]) {
    valider_arguments_main(argc, argv);
    pile_packets *pile = malloc_avec_gestion_erreurs(sizeof(pile_packets));
    statistiques_t *statistiques = obtenir_statistiques();
-   remplir_packets_lus(argc, argv, pile, statistiques);
    json_t *root = json_object();
-   remplir_root_json_obj(root, pile, statistiques);
-   remplir_statistiques_manquantes(statistiques, root, argc);
-   montrer_resultat(root);
-   json_decref(root);
-   enregistrer_stats(statistiques, argc, argv);
-   liberer_statistiques(statistiques);
+   montrer_resultat_et_enregistrer_stats(argc, argv, pile, statistiques, root);
    return SUCCESS;
 }
 
