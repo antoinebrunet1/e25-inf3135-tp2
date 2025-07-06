@@ -1276,8 +1276,8 @@ bool pas_de_doublons_dans_packets(json_t *packets) {
  * @return true seulement si les packets donnés sont dans le bon ordre
 */
 bool packets_dans_le_bon_ordre(json_t *packets) {
-   for (unsigned int i = 0; i < json_array_size(packets) - 1; i++)
-      if (obtenir_offset(packets, i) > obtenir_offset(packets, i + 1)) return false;
+   for (int i = json_array_size(packets); i > 0; i--)
+      if (obtenir_offset(packets, i) > obtenir_offset(packets, i - 1)) return false;
    return true;
 }
 
@@ -1294,6 +1294,7 @@ json_t *obtenir_message_json_sans_data_et_size(const Message *m) {
    while (!pile_de_packets_est_vide(m->packets)) {
       json_t *packet_json_obj = json_object();
       remplir_packet_json_obj(packet_json_obj, pop_chainon_de_pile_de_packets(m->packets));
+      json_array_append(packets_json, packet_json_obj);
    }
    return message_json;
 }
