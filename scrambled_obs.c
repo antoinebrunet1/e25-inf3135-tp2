@@ -332,7 +332,6 @@ void montrer_resultat_sur_stdout(json_t *root) {
 */
 void enregistrer_resultat_dans_fichier(json_t *root) {
    const char *nom_fichier = "db.json";
-   
    if (json_dump_file(root, nom_fichier, JSON_INDENT(2))) {
       fprintf(stderr, "Erreur de dump de fichier JSON pour la création de db.json\n");
       exit(ERROR_JSON_FILE_DUMB);
@@ -1031,7 +1030,7 @@ void montrer_resultat_et_enregistrer_stats(const int argc, const char *argv[], p
  * @param argv Les arguments
  * @return 0
  */
-int main(const int argc, const char *argv[]) {
+int main(void) {
    valider_arguments_main(argc, argv);
    pile_packets *pile = malloc_avec_gestion_erreurs(sizeof(pile_packets));
    statistiques_t *statistiques = obtenir_statistiques();
@@ -1216,7 +1215,6 @@ void verifier_si_id_existe_deja(json_t *messages, int id) {
  * @return L'objet JSON du message
 */
 json_t *obtenir_message_avec_id(json_t *messages, int id) {
-   verifier_si_id_existe_deja(messages, id);
    for (unsigned int i = 0; i < json_array_size(messages); i++) {
       json_t *message = json_array_get(messages, i);
       int id_courant = (int) json_integer_value(json_object_get(message, "ID"));
@@ -1238,6 +1236,8 @@ void ajouter_packets_a_root_json_obj(pile_packets *pile, json_t *messages) {
       packet = pop_chainon_de_pile_de_packets(pile);
       ajouter_packet_a_root_json_obj(messages, packet);
    }
+   supprimer_pile_de_packets(pile);
+   free(pile);
 }
 
 /**
@@ -1327,10 +1327,10 @@ int get_packet(Packet* p) {
 
 int message_commit(const Message* m) {
    json_t *root = obtenir_root_de_db();
+   verifier_si_id_existe_deja(json_object_get(root, "messages"), m->ID);
    ajouter_packets_a_root_json_obj(m->packets, json_object_get(root, "messages"));
-   json_t *message = obtenir_message_avec_id(json_object_get(root, "messages"), m->ID);
-   gerer_packets_sans_stats(json_object_get(root, "messages"), message);
-   ajouter_size_et_data_un_message(message);
+   gerer_packets_sans_stats(json_object_get(root, "messages"), obtenir_message_avec_id(json_object_get(root, "messages"), m->ID));
+   ajouter_size_et_data(root, json_object_get(root, "messages"));
    enregistrer_resultat_dans_fichier(root);
    json_decref(root);
    return 1;
