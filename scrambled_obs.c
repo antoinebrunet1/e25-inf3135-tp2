@@ -1061,7 +1061,7 @@ Packet obtenir_prochain(json_t *prochain_packet_json) {
    Packet prochain;
    prochain.ID = (int) json_integer_value(json_object_get(prochain_packet_json, "ID"));
    prochain.seq = (int) json_integer_value(json_object_get(prochain_packet_json, "seq"));
-   prochain.term = json_string_value(json_object_get(prochain_packet_json, "term"))[0];
+   prochain.term = (int) json_integer_value(json_object_get(prochain_packet_json, "term"));
    prochain.size = (int) json_integer_value(json_object_get(prochain_packet_json, "size"));
    prochain.offset = (int) json_integer_value(json_object_get(prochain_packet_json, "offset"));
    prochain.data = obtenir_copie_de_data(json_string_value(json_object_get(prochain_packet_json, "data")));
@@ -1320,9 +1320,9 @@ int get_packet(Packet* p) {
    json_t *message = obtenir_message_json_du_packet(p, root);
    json_t *packets = json_object_get(message, "packets");
    unsigned int indice_packet = obtenir_indice_packet_dans_message_json(p, packets);
-   if (indice_packet == json_array_size(packets))
+   if (indice_packet == json_array_size(packets) - 1)
       return 0;
-   *p = obtenir_prochain(json_array_get(packets, indice_packet));
+   *p = obtenir_prochain(json_array_get(packets, indice_packet + 1));
    return 1;
 }
 
