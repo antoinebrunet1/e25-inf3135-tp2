@@ -99,7 +99,7 @@ void *malloc_avec_gestion_erreurs(size_t size) {
    void *resultat = malloc(size);
 
    if (resultat == NULL) {
-      fprintf(stderr, "Erreur : Échec d'allocation mémoire\n");
+      fprintf(stderr, "Erreur : Échec d'allocation mémoire : %s\n", strerror(errno));
       exit(ERROR_MEMORY_ALLOCATION);
    }
 
