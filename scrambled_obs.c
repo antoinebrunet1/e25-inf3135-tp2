@@ -27,7 +27,8 @@ typedef enum {
    ERROR_JSON_FILE_DUMB = 7,
    ERROR_FILE_OPENING = 8,
    ERROR_JSON_FILE_LOADING = 9,
-   ERROR_MSG_WITH_ID_NOT_FOUND = 10
+   ERROR_MSG_WITH_ID_NOT_FOUND = 10,
+   ERROR_MSG_ID_ALREADY_EXISTS = 11
 } ReturnCode;
 
 typedef struct {
@@ -1196,6 +1197,17 @@ void mettre_packets_dans_bon_ordre_pour_un_message(json_t *message) {
    mettre_un_message_dans_le_bon_ordre(packets);
 }
 
+void verifier_si_id_existe_deja(json_t *messages, int id) {
+   bool id_trouve = false;
+   for (unsigned int i = 0; i < json_array_size(messages); i++) {
+      if ((int) json_integer_value(json_object_get(json_array_get(messages, i), "ID")) == id) id_trouve = true;
+   }
+   if (id_trouve) {
+      fprintf(stderr, "%s\n", "Erreur : L'ID du message existe déjà");
+      exit(ERROR_MSG_ID_ALREADY_EXISTS);
+   }
+}
+
 /**
  * Retourne l'objet JSON du message avec l'ID donné
  * 
@@ -1204,11 +1216,11 @@ void mettre_packets_dans_bon_ordre_pour_un_message(json_t *message) {
  * @return L'objet JSON du message
 */
 json_t *obtenir_message_avec_id(json_t *messages, int id) {
+   verifier_si_id_existe_deja(messages, id);
    for (unsigned int i = 0; i < json_array_size(messages); i++) {
       json_t *message = json_array_get(messages, i);
       int id_courant = (int) json_integer_value(json_object_get(message, "ID"));
-      if (id_courant == id)
-         return message;
+      if (id_courant == id) return message;
    }
    fprintf(stderr, "%s\n", "Erreur : Message avec id non trouvé");
    exit(ERROR_MSG_WITH_ID_NOT_FOUND);
