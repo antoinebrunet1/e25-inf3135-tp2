@@ -2,7 +2,7 @@ compilation: scrambled_obs.c pile_packets.c scrambled_obs.h pile_packets.h
 	gcc -std=c99 -Wall -Wextra -Werror -o scrambled_obs scrambled_obs.c pile_packets.c -ljansson
 
 clean:
-	rm scrambled_obs tests/unit/cunit_tests pile_packets.o tests/unit/cunit.o
+	rm -f scrambled_obs tests/unit/cunit_tests pile_packets.o tests/unit/cunit.o
 
 doc: README.md misc/github-pandoc.css
 	pandoc -f markdown -t html5 -o README.html README.md -c misc/github-pandoc.css
