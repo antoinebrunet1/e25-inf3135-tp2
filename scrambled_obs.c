@@ -138,8 +138,8 @@ int obtenir_nb_packets_dans_message(json_t *messages, int indice) {
  * @return L'indice dans le JSON array messages du message avec le plus de packets
 */
 int obtenir_indice_messsage_avec_le_plus_de_packets(json_t *messages) {
-   int max = obtenir_nb_packets_dans_message(messages, 0), indice_max = 0, nb_packets;
-   for (int i = 1; i < json_array_size(messages); i++) {
+   int max = obtenir_nb_packets_dans_message(messages, 0), indice_max = 0;
+   for (unsigned int i = 1; i < json_array_size(messages); i++) {
       if (obtenir_nb_packets_dans_message(messages, i) > max) {
          max = obtenir_nb_packets_dans_message(messages, i);
          indice_max = i;
@@ -189,9 +189,9 @@ void remplir_statistiques_manquantes(statistiques_t *statistiques, json_t *root,
  * @return La data totale du message
 */
 char *obtenir_data_un_message(json_t *packets) {
-   char *data_packet, *data_message = malloc_avec_gestion_erreurs(256);
+   char *data_message = malloc_avec_gestion_erreurs(256);
    data_message[0] = '\0';
-   for (int i = 0; i < json_array_size(packets); i++) {
+   for (unsigned int i = 0; i < json_array_size(packets); i++) {
       json_t *packet = json_array_get(packets, i);
       const char *data_packet = json_string_value(json_object_get(packet, "data"));
       strcat(data_message, data_packet);
@@ -220,7 +220,7 @@ void ajouter_data_un_message(json_t *message) {
 int obtenir_size_un_message(json_t *packets) {
    json_t *packet;
    int size_packet, size_message = 0;
-   for (int i = 0; i < json_array_size(packets); i++) {
+   for (unsigned int i = 0; i < json_array_size(packets); i++) {
       packet = json_array_get(packets, i);
       size_packet = (int) json_integer_value(json_object_get(packet, "size"));
       size_message += size_packet;
@@ -258,7 +258,7 @@ void ajouter_size_et_data_un_message(json_t *message) {
 void ajouter_data_root(json_t *root, json_t *messages) {
    char *data_root = malloc_avec_gestion_erreurs((int) json_integer_value(json_object_get(root, "size")) + 1);
    data_root[0] = '\0';
-   for (int i = 0; i < json_array_size(messages); i++) {
+   for (unsigned int i = 0; i < json_array_size(messages); i++) {
       json_t *message = json_array_get(messages, i);
       const char *data_message = json_string_value(json_object_get(message, "data"));
       strcat(data_root, data_message);
@@ -275,7 +275,7 @@ void ajouter_data_root(json_t *root, json_t *messages) {
 void ajouter_size_root(json_t *root, json_t *messages) {
    json_t *message;
    int size_root = 0, size_message;
-   for (int i = 0; i < json_array_size(messages); i++) {
+   for (unsigned int i = 0; i < json_array_size(messages); i++) {
       message = json_array_get(messages, i);
       size_message = (int) json_integer_value(json_object_get(message, "size"));
       size_root += size_message;
@@ -291,7 +291,7 @@ void ajouter_size_root(json_t *root, json_t *messages) {
 void ajouter_size_et_data_tous_les_messages(json_t *messages) {
    json_t *message;
    
-   for (int i = 0; i < json_array_size(messages); i++) {
+   for (unsigned int i = 0; i < json_array_size(messages); i++) {
       message = json_array_get(messages, i);
       ajouter_size_et_data_un_message(message);
    }
@@ -411,7 +411,7 @@ int obtenir_vraie_taille_packet(json_t *packet, json_t *packet_suivant, statisti
  * @param chevauchement struct de chevauchements pour le message pour les statistiques
 */
 void gerer_chevauchements_pour_un_message(json_t *packets, statistiques_t *statistiques, chevauchement_t *chevauchement) {
-   for (int i = 0; i < json_array_size(packets) - 1; i++) {
+   for (unsigned int i = 0; i < json_array_size(packets) - 1; i++) {
       json_t *packet = json_array_get(packets, i), *packet_suivant = json_array_get(packets, i + 1);
       int vraie_taille_packet = obtenir_vraie_taille_packet(packet, packet_suivant, statistiques, chevauchement);
       char *nouvelle_data_packet = obtenir_nouvelle_data_packet(packet, vraie_taille_packet);
@@ -429,7 +429,7 @@ void gerer_chevauchements_pour_un_message(json_t *packets, statistiques_t *stati
 */
 void gerer_chevauchements_pour_tous_les_messages(json_t *messages, statistiques_t *statistiques) {
    json_t *message, *packets;
-   for (int i = 0; i < json_array_size(messages); i++) {
+   for (unsigned int i = 0; i < json_array_size(messages); i++) {
       message = json_array_get(messages, i);
       chevauchement_t chevauchement = {(int) json_integer_value(json_object_get(message, "ID")), 0};
       *(statistiques->chevauchements + i * sizeof(chevauchement_t*)) = chevauchement;
@@ -465,7 +465,7 @@ bool packets_sont_doublons(json_t *packet_1, json_t *packet_2, statistiques_t *s
 */
 void supprimer_packets_en_double_pour_un_message(json_t *packets, statistiques_t *statistiques) {
    json_t *packet_precedent = json_array_get(packets, 0);
-   for (int i = 1; i < json_array_size(packets); i++) {
+   for (unsigned int i = 1; i < json_array_size(packets); i++) {
       if (packets_sont_doublons(packet_precedent, json_array_get(packets, i), statistiques)) {
          json_array_remove(packets, i);
          i--;
@@ -484,7 +484,7 @@ void supprimer_packets_en_double_pour_tous_les_messages(json_t *messages, statis
    json_t *message;
    json_t* packets;
    
-   for (int i = 0; i < json_array_size(messages); i++) {
+   for (unsigned int i = 0; i < json_array_size(messages); i++) {
       message = json_array_get(messages, i);
       packets = json_object_get(message, "packets");
       supprimer_packets_en_double_pour_un_message(packets, statistiques);
@@ -561,7 +561,7 @@ void mettre_packets_dans_bon_ordre(json_t *messages) {
    json_t *message;
    json_t *packets;
    
-   for (int i = 0; i < json_array_size(messages); i++) {
+   for (unsigned int i = 0; i < json_array_size(messages); i++) {
       message = json_array_get(messages, i);
       packets = json_object_get(message, "packets");
       mettre_un_message_dans_le_bon_ordre(packets);
@@ -605,7 +605,7 @@ void ajouter_packet_a_root_json_obj_message_absent(json_t *messages, Packet *pac
  * @return L'indice (0-based) du message dans le JSON array messages qui correspond à un packet donné ou -1 si le message est absent
 */
 int obtenir_indice_message_json_arr(json_t *messages, Packet *packet) {
-   for (int i = 0; i < json_array_size(messages); i++) {
+   for (unsigned int i = 0; i < json_array_size(messages); i++) {
       if (json_equal(json_object_get(json_array_get(messages, i), "ID"), json_integer(packet->ID))) {
          return i;
       }
@@ -632,11 +632,10 @@ void remplir_packet_json_obj(json_t *packet_json_obj, Packet packet) {
 /**
  * Ajoute un packet donné à l'objet JSON root dans le bon message.
  * 
- * @param root L'objet JSON root
  * @param messages Le JSON array des messages
  * @param packet Le packet
 */
-void ajouter_packet_a_root_json_obj(json_t *root, json_t *messages, Packet packet) {
+void ajouter_packet_a_root_json_obj(json_t *messages, Packet packet) {
    int indice_message_json_arr = obtenir_indice_message_json_arr(messages, &packet);
    json_t *packet_json_obj = json_object();
    remplir_packet_json_obj(packet_json_obj, packet);
@@ -672,7 +671,7 @@ void remplir_root_json_obj(json_t *root, pile_packets *pile, statistiques_t *sta
    json_t *messages = json_array();
    json_object_set_new(root, "messages", messages);
    while (!pile_de_packets_est_vide(pile))
-      ajouter_packet_a_root_json_obj(root, messages, pop_chainon_de_pile_de_packets(pile));
+      ajouter_packet_a_root_json_obj(messages, pop_chainon_de_pile_de_packets(pile));
    supprimer_pile_de_packets(pile);
    free(pile);
    gerer_packets(messages, statistiques);
@@ -1078,7 +1077,7 @@ Packet obtenir_prochain(json_t *prochain_packet_json) {
 */
 int obtenir_indice_packet_dans_message_json(Packet* p, json_t *packets) {
    json_t *packet_courant;
-   for (int i = 0; i < json_array_size(packets); i++) {
+   for (unsigned int i = 0; i < json_array_size(packets); i++) {
       packet_courant = json_array_get(packets, i);
       if ((int) json_integer_value(json_object_get(packet_courant, "seq")) == p->seq)
          return i;
@@ -1097,7 +1096,7 @@ int obtenir_indice_packet_dans_message_json(Packet* p, json_t *packets) {
 json_t *obtenir_message_json_du_packet(Packet* p, json_t *root) {
    int id_packet= p->ID;
    json_t *messages = json_object_get(root, "messages");
-   for (int i = 0; i < json_array_size(messages); i++) {
+   for (unsigned int i = 0; i < json_array_size(messages); i++) {
       if ((int) json_integer_value(json_object_get(json_array_get(messages, i), "ID")) == id_packet)
          return json_array_get(messages, i);
    }
@@ -1145,7 +1144,7 @@ int obtenir_vraie_taille_packet_sans_stats(json_t *packet, json_t *packet_suivan
  * @param packets Le JSON array des packets
 */
 void gerer_chevauchements_pour_un_message_sans_stats(json_t *packets) {
-   for (int i = 0; i < json_array_size(packets) - 1; i++) {
+   for (unsigned int i = 0; i < json_array_size(packets) - 1; i++) {
       int vraie_taille_packet = obtenir_vraie_taille_packet_sans_stats(json_array_get(packets, i), json_array_get(packets, i + 1));
       char *nouvelle_data_packet = obtenir_nouvelle_data_packet(json_array_get(packets, i), vraie_taille_packet);
       json_object_set(json_array_get(packets, i), "data", json_string(nouvelle_data_packet));
@@ -1177,7 +1176,7 @@ bool packets_sont_doublons_sans_stats(json_t *packet_1, json_t *packet_2) {
 */
 void supprimer_packets_en_double_pour_un_message_sans_stats(json_t *packets) {
    json_t *packet_precedent = json_array_get(packets, 0);
-   for (int i = 1; i < json_array_size(packets); i++) {
+   for (unsigned int i = 1; i < json_array_size(packets); i++) {
       if (packets_sont_doublons_sans_stats(packet_precedent, json_array_get(packets, i))) {
          json_array_remove(packets, i);
          i--;
@@ -1205,7 +1204,7 @@ void mettre_packets_dans_bon_ordre_pour_un_message(json_t *message) {
  * @return L'objet JSON du message
 */
 json_t *obtenir_message_avec_id(json_t *messages, int id) {
-   for (int i = 0; i < json_array_size(messages); i++) {
+   for (unsigned int i = 0; i < json_array_size(messages); i++) {
       json_t *message = json_array_get(messages, i);
       int id_courant = (int) json_integer_value(json_object_get(message, "ID"));
       if (id_courant == id)
@@ -1220,13 +1219,12 @@ json_t *obtenir_message_avec_id(json_t *messages, int id) {
  * 
  * @param pile La pile
  * @param messages Le JSON array de messages
- * @param root L'objet JSON root
 */
-void ajouter_packets_a_root_json_obj(pile_packets *pile, json_t *messages, json_t *root) {
+void ajouter_packets_a_root_json_obj(pile_packets *pile, json_t *messages) {
    Packet packet;
    while (!pile_de_packets_est_vide(pile)) {
       packet = pop_chainon_de_pile_de_packets(pile);
-      ajouter_packet_a_root_json_obj(root, messages, packet);
+      ajouter_packet_a_root_json_obj(messages, packet);
    }
 }
 
@@ -1252,7 +1250,7 @@ void gerer_packets_sans_stats(json_t *messages, json_t *message) {
 */
 bool pas_de_doublons_dans_packets(json_t *packets) {
    json_t *packet_precedent = json_array_get(packets, 0), *packet_courant;
-   for (int i = 1; i < json_array_size(packets); i++) {
+   for (unsigned int i = 1; i < json_array_size(packets); i++) {
       packet_courant = json_array_get(packets, i);
       if (packets_sont_doublons_sans_stats(packet_precedent, packet_courant)) return false;
    }
@@ -1266,7 +1264,7 @@ bool pas_de_doublons_dans_packets(json_t *packets) {
  * @return true seulement si les packets donnés sont dans le bon ordre
 */
 bool packets_dans_le_bon_ordre(json_t *packets) {
-   for (int i = 0; i < json_array_size(packets) - 1; i++)
+   for (unsigned int i = 0; i < json_array_size(packets) - 1; i++)
       if (obtenir_offset(packets, i) > obtenir_offset(packets, i + 1)) return false;
    return true;
 }
@@ -1308,7 +1306,7 @@ int get_packet(Packet* p) {
    json_t *root = obtenir_root_de_db();
    json_t *message = obtenir_message_json_du_packet(p, root);
    json_t *packets = json_object_get(message, "packets");
-   int indice_packet = obtenir_indice_packet_dans_message_json(p, packets);
+   unsigned int indice_packet = obtenir_indice_packet_dans_message_json(p, packets);
    if (indice_packet == json_array_size(packets))
       return 0;
    *p = obtenir_prochain(json_array_get(packets, indice_packet));
@@ -1317,7 +1315,7 @@ int get_packet(Packet* p) {
 
 int message_commit(const Message* m) {
    json_t *root = obtenir_root_de_db();
-   ajouter_packets_a_root_json_obj(m->packets, json_object_get(root, "messages"), root);
+   ajouter_packets_a_root_json_obj(m->packets, json_object_get(root, "messages"));
    json_t *message = obtenir_message_avec_id(json_object_get(root, "messages"), m->ID);
    gerer_packets_sans_stats(json_object_get(root, "messages"), message);
    ajouter_size_et_data_un_message(message);
