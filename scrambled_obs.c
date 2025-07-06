@@ -1195,6 +1195,12 @@ void mettre_packets_dans_bon_ordre_pour_un_message(json_t *message) {
    mettre_un_message_dans_le_bon_ordre(packets);
 }
 
+/**
+ * Vérifie si l'ID de message existe déjà.
+ * 
+ * @messages Les messages
+ * @id L'ID
+*/
 void verifier_si_id_existe_deja(json_t *messages, int id) {
    bool id_trouve = false;
    for (unsigned int i = 0; i < json_array_size(messages); i++) {
