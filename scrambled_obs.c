@@ -1030,7 +1030,7 @@ void montrer_resultat_et_enregistrer_stats(const int argc, const char *argv[], p
  * @param argv Les arguments
  * @return 0
  */
-int main(void) {
+int main(const int argc, const char *argv[]) {
    valider_arguments_main(argc, argv);
    pile_packets *pile = malloc_avec_gestion_erreurs(sizeof(pile_packets));
    statistiques_t *statistiques = obtenir_statistiques();
