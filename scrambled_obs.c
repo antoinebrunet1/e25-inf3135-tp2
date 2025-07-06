@@ -27,7 +27,8 @@ typedef enum {
    ERROR_JSON_FILE_DUMB = 7,
    ERROR_FILE_OPENING = 8,
    ERROR_JSON_FILE_LOADING = 9,
-   ERROR_MSG_WITH_ID_NOT_FOUND = 10
+   ERROR_MSG_WITH_ID_NOT_FOUND = 10,
+   ERROR_MSG_ID_ALREADY_EXISTS = 11
 } ReturnCode;
 
 typedef struct {
@@ -331,7 +332,6 @@ void montrer_resultat_sur_stdout(json_t *root) {
 */
 void enregistrer_resultat_dans_fichier(json_t *root) {
    const char *nom_fichier = "db.json";
-   
    if (json_dump_file(root, nom_fichier, JSON_INDENT(2))) {
       fprintf(stderr, "Erreur de dump de fichier JSON pour la création de db.json\n");
       exit(ERROR_JSON_FILE_DUMB);
@@ -685,7 +685,6 @@ void remplir_root_json_obj(json_t *root, pile_packets *pile, statistiques_t *sta
  * @param packet Le packet
  */
 void remplir_data_dans_packet(const char *data, Packet *packet) {
-   // J'utilise 247 au lieu de 256 parce que je sais qu'il n'y aura pas "Packet", au moins un chiffre et ": ".
    packet->data = malloc_avec_gestion_erreurs(strlen(data) + 1);
    strcpy(packet->data, data);
 }
@@ -1061,7 +1060,7 @@ Packet obtenir_prochain(json_t *prochain_packet_json) {
    Packet prochain;
    prochain.ID = (int) json_integer_value(json_object_get(prochain_packet_json, "ID"));
    prochain.seq = (int) json_integer_value(json_object_get(prochain_packet_json, "seq"));
-   prochain.term = json_string_value(json_object_get(prochain_packet_json, "term"))[0];
+   prochain.term = (int) json_integer_value(json_object_get(prochain_packet_json, "term"));
    prochain.size = (int) json_integer_value(json_object_get(prochain_packet_json, "size"));
    prochain.offset = (int) json_integer_value(json_object_get(prochain_packet_json, "offset"));
    prochain.data = obtenir_copie_de_data(json_string_value(json_object_get(prochain_packet_json, "data")));
@@ -1197,6 +1196,23 @@ void mettre_packets_dans_bon_ordre_pour_un_message(json_t *message) {
 }
 
 /**
+ * Vérifie si l'ID de message existe déjà.
+ * 
+ * @messages Les messages
+ * @id L'ID
+*/
+void verifier_si_id_existe_deja(json_t *messages, int id) {
+   bool id_trouve = false;
+   for (unsigned int i = 0; i < json_array_size(messages); i++) {
+      if ((int) json_integer_value(json_object_get(json_array_get(messages, i), "ID")) == id) id_trouve = true;
+   }
+   if (id_trouve) {
+      fprintf(stderr, "%s\n", "Erreur : L'ID du message existe déjà");
+      exit(ERROR_MSG_ID_ALREADY_EXISTS);
+   }
+}
+
+/**
  * Retourne l'objet JSON du message avec l'ID donné
  * 
  * @param messages Le JSON array de messages
@@ -1207,8 +1223,7 @@ json_t *obtenir_message_avec_id(json_t *messages, int id) {
    for (unsigned int i = 0; i < json_array_size(messages); i++) {
       json_t *message = json_array_get(messages, i);
       int id_courant = (int) json_integer_value(json_object_get(message, "ID"));
-      if (id_courant == id)
-         return message;
+      if (id_courant == id) return message;
    }
    fprintf(stderr, "%s\n", "Erreur : Message avec id non trouvé");
    exit(ERROR_MSG_WITH_ID_NOT_FOUND);
@@ -1226,6 +1241,8 @@ void ajouter_packets_a_root_json_obj(pile_packets *pile, json_t *messages) {
       packet = pop_chainon_de_pile_de_packets(pile);
       ajouter_packet_a_root_json_obj(messages, packet);
    }
+   supprimer_pile_de_packets(pile);
+   free(pile);
 }
 
 /**
@@ -1264,8 +1281,8 @@ bool pas_de_doublons_dans_packets(json_t *packets) {
  * @return true seulement si les packets donnés sont dans le bon ordre
 */
 bool packets_dans_le_bon_ordre(json_t *packets) {
-   for (unsigned int i = 0; i < json_array_size(packets) - 1; i++)
-      if (obtenir_offset(packets, i) > obtenir_offset(packets, i + 1)) return false;
+   for (int i = json_array_size(packets); i > 0; i--)
+      if (obtenir_offset(packets, i) > obtenir_offset(packets, i - 1)) return false;
    return true;
 }
 
@@ -1282,6 +1299,7 @@ json_t *obtenir_message_json_sans_data_et_size(const Message *m) {
    while (!pile_de_packets_est_vide(m->packets)) {
       json_t *packet_json_obj = json_object();
       remplir_packet_json_obj(packet_json_obj, pop_chainon_de_pile_de_packets(m->packets));
+      json_array_append(packets_json, packet_json_obj);
    }
    return message_json;
 }
@@ -1307,18 +1325,18 @@ int get_packet(Packet* p) {
    json_t *message = obtenir_message_json_du_packet(p, root);
    json_t *packets = json_object_get(message, "packets");
    unsigned int indice_packet = obtenir_indice_packet_dans_message_json(p, packets);
-   if (indice_packet == json_array_size(packets))
+   if (indice_packet == json_array_size(packets) - 1)
       return 0;
-   *p = obtenir_prochain(json_array_get(packets, indice_packet));
+   *p = obtenir_prochain(json_array_get(packets, indice_packet + 1));
    return 1;
 }
 
 int message_commit(const Message* m) {
    json_t *root = obtenir_root_de_db();
+   verifier_si_id_existe_deja(json_object_get(root, "messages"), m->ID);
    ajouter_packets_a_root_json_obj(m->packets, json_object_get(root, "messages"));
-   json_t *message = obtenir_message_avec_id(json_object_get(root, "messages"), m->ID);
-   gerer_packets_sans_stats(json_object_get(root, "messages"), message);
-   ajouter_size_et_data_un_message(message);
+   gerer_packets_sans_stats(json_object_get(root, "messages"), obtenir_message_avec_id(json_object_get(root, "messages"), m->ID));
+   ajouter_size_et_data(root, json_object_get(root, "messages"));
    enregistrer_resultat_dans_fichier(root);
    json_decref(root);
    return 1;
