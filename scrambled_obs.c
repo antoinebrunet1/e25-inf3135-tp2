@@ -685,7 +685,6 @@ void remplir_root_json_obj(json_t *root, pile_packets *pile, statistiques_t *sta
  * @param packet Le packet
  */
 void remplir_data_dans_packet(const char *data, Packet *packet) {
-   // J'utilise 247 au lieu de 256 parce que je sais qu'il n'y aura pas "Packet", au moins un chiffre et ": ".
    packet->data = malloc_avec_gestion_erreurs(strlen(data) + 1);
    strcpy(packet->data, data);
 }
