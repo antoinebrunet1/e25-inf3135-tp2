@@ -613,11 +613,12 @@ void ajouter_packet_a_root_json_obj_message_absent(json_t *messages, Packet *pac
 */
 int obtenir_indice_message_json_arr(json_t *messages, Packet *packet) {
    for (unsigned int i = 0; i < json_array_size(messages); i++) {
-      if (json_equal(json_object_get(json_array_get(messages, i), "ID"), json_integer(packet->ID))) {
+      json_t *message_id_json = json_object_get(json_array_get(messages, i), "ID");
+      json_t *packet_id_json = json_integer(packet->ID);
+      json_decref(packet_id_json);
+      if (json_equal(message_id_json, packet_id_json))
          return i;
-      }
    }
-
    return -1;
 }
 
