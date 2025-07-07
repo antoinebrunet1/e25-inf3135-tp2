@@ -86,3 +86,8 @@
     [ "${lines[0]}" == "Erreur : Erreur d'arguments" ]
     [ "$status" -eq 6 ]
 }
+
+@test "Test 17 : Aucune fuite mémoire" {
+    run valgrind --exit-code=1 ./scrambled_obs data/resources/tests/bats/test1/input.txt
+    [ "$status" -neq 1 ]
+}
