@@ -322,13 +322,12 @@ void ajouter_size_et_data(json_t *root, json_t *messages) {
 */
 void montrer_resultat_sur_stdout(json_t *root) {
    char *root_chaine = json_dumps(root, 2);
-   
    if (root_chaine == NULL) {
       fprintf(stderr, "Erreur lors de la génération du format JSON\n");
       exit(ERROR_JSON_FORMAT);
    }
-   
    printf("%s\n", root_chaine);
+   free(root_chaine);
 }
 
 /**
