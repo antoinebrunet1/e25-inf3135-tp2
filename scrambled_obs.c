@@ -283,7 +283,9 @@ void ajouter_size_root(json_t *root, json_t *messages) {
       size_message = (int) json_integer_value(json_object_get(message, "size"));
       size_root += size_message;
    }
-   json_object_set(root, "size", json_integer(size_root));
+   json_t *size_root_json = json_integer(size_root);
+   json_object_set(root, "size", size_root_json);
+   json_decref(size_root_json);
 }
 
 /**
