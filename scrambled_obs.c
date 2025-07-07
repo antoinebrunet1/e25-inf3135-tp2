@@ -551,6 +551,7 @@ void mettre_un_message_dans_le_bon_ordre(json_t *packets) {
    qsort(pointeurs_packets, taille_packet, sizeof(json_t *), comp_pour_qsort_pour_packets);
    for (size_t i = 0; i < taille_packet; i++)
       json_array_set(packets, i, pointeurs_packets[i]);
+   free(pointeurs_packets);
 }
 
 /**
