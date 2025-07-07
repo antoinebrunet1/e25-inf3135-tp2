@@ -265,6 +265,7 @@ void ajouter_data_root(json_t *root, json_t *messages) {
       strcat(data_root, data_message);
    }
    json_object_set(root, "data", json_string(data_root));
+   free(data_root);
 }
 
 /**
