@@ -265,7 +265,9 @@ void ajouter_data_root(json_t *root, json_t *messages) {
       const char *data_message = json_string_value(json_object_get(message, "data"));
       strcat(data_root, data_message);
    }
-   json_object_set(root, "data", json_string(data_root));
+   json_t *data_root_json = json_string(data_root);
+   json_object_set(root, "data", data_root_json);
+   json_decref(data_root_json);
    free(data_root);
 }
 
