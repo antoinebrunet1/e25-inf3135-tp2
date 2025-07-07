@@ -119,6 +119,7 @@ void mettre_messages_en_ordre_croissant_de_id(json_t *messages) {
    qsort(pointeurs_messages, taille_messages, sizeof(json_t *), comp_pour_qsort_pour_messages);
    for (size_t i = 0; i < taille_messages; i++)
       json_array_set(messages, i, pointeurs_messages[i]);
+   free(pointeurs_messages);
 }
 
 /**
