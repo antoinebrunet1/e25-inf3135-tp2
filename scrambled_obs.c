@@ -628,6 +628,7 @@ void remplir_packet_json_obj(json_t *packet_json_obj, Packet packet) {
    json_object_set_new(packet_json_obj, "size", json_integer(packet.size));
    json_object_set_new(packet_json_obj, "offset", json_integer(packet.offset));
    json_object_set_new(packet_json_obj, "data", json_string(packet.data));
+   free(packet.data);
 }
 
 /**
