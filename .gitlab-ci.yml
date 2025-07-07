@@ -1,0 +1,28 @@
+image: ubuntu:20.04
+
+before_script:
+    - apt-get update && apt-get install -y git build-essential pandoc
+    - apt-get update && apt-get install -y git build-essential pandoc
+    - apt-get update && apt-get install -y git
+    - git config --global --unset https.proxy
+    - git clone https://github.com/bats-core/bats-core.git /tmp/bats
+    - mkdir -p /tmp/local
+    - bash /tmp/bats/install.sh /tmp/local
+    - export PATH=$PATH:/tmp/local/bin
+    - git submodule update --init
+    - apt-get update && apt-get install -y curl
+    - curl -o jansson-2.14.1.tar.bz2 https://github.com/akheron/jansson/releases/download/v2.14.1/jansson-2.14.1.tar.bz2
+    - bunzip2 -c jansson-2.14.1.tar.bz2 | tar xf -
+    - cd jansson-2.14.1
+    - mkdir build
+    - cd build
+    - cmake
+    - make
+    - make check
+    - make install
+    - apt-get update && apt-get install -y libcunit1 libcunit1-doc libcunit1-dev
+
+test:
+    stage: test
+    script:
+        - make test

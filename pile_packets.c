@@ -62,11 +62,9 @@ Packet pop_chainon_de_pile_de_packets(pile_packets *pile) {
    Packet packet = *(pile->premier->packet);
    struct chainon_pile_packets *chainon = pile->premier;
    pile->premier = chainon->suivant;
-   //free(chainon->packet->data);
    free(chainon->packet);
    free(chainon);
    --pile->taille;
-
    return packet;
 }
 
